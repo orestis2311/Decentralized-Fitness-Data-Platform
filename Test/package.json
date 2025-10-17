@@ -1,0 +1,18 @@
+{
+  "name": "dataecosystemslab",
+  "version": "1.0.0",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "convert:run": "node tcx2ttl.js running.tcx",
+    "start": "node server.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.1.0",
+    "multer": "^2.0.2",
+    "rdflib": "^2.3.0",
+    "xml2js": "^0.6.2"
+  }
+}
