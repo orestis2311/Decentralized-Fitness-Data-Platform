@@ -22,7 +22,7 @@ A simple **web application** allows uploading a TCX file, displays summary stati
 
 ---
 
-## 🗂️ Project Structure
+## Project Structure
 ```
 DataEcosystemsLab/
 ├─ server.js         # Web app (Express + Multer)
@@ -37,17 +37,7 @@ DataEcosystemsLab/
 
 ---
 
-## ✅ Requirements Coverage
-- **Accepts at least one fitness file format** → TCX ✔  
-- **Parses file & extracts activity + trackpoint data** → duration, HR, power, GPS, timestamp ✔  
-- **Builds links between instances** → `hasTrackpoint`, `hasSensorData`, `performedBy`, `recordedBy` ✔  
-- **Creates Turtle file** → generated in `/public/ttl/` ✔  
-- **Displays extracted data to user** → stats shown in web UI ✔  
-- **Provides Turtle file for download** → download link ✔  
 
----
-
-## 🚀 Getting Started
 
 ### Prerequisites
 - **Node.js** (LTS) and npm
