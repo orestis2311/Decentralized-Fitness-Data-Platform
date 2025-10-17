@@ -54,6 +54,8 @@ DataEcosystemsLab/
 
 ### Install
 ```bash
+After cloning the repository, install dependencies with:
+
 npm install
 ```
 
