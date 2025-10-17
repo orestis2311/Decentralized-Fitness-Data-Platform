@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Group 1 — Fitness ➜ RDF/Turtle Converter
 
 This project (Data Ecosystems Lab, WS25/26) converts fitness tracking data (**TCX files**) into **RDF** using the provided ontology (`ontology.ttl`) and exports it as **Turtle (`.ttl`)**.  
