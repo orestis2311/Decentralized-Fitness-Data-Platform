@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Group 1 · Fitness → RDF/Turtle</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #111827;
+      --muted:#6b7280;
+      --accent:#2563eb;
+      --accent-2:#1d4ed8;
+      --ok:#16a34a;
+      --border:#e5e7eb;
+      --shadow: 0 10px 25px rgba(0,0,0,.06);
+      --radius: 16px;
+    }
+    @media (prefers-color-scheme: dark){
+      :root{
+        --bg:#0b1020;
+        --card:#0f172a;
+        --text:#e5e7eb;
+        --muted:#9ca3af;
+        --accent:#3b82f6;
+        --accent-2:#2563eb;
+        --ok:#22c55e;
+        --border:#1f2a44;
+        --shadow: 0 10px 25px rgba(0,0,0,.35);
+      }
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans";
+      color:var(--text);
+      background: radial-gradient(1200px 600px at 10% -5%, rgba(37,99,235,.12), transparent 45%),
+                  radial-gradient(900px 500px at 110% 10%, rgba(22,163,74,.10), transparent 45%),
+                  var(--bg);
+    }
+    .container{ max-width: 960px; margin: 48px auto; padding: 0 20px; }
+    header{ display:flex;align-items:center;gap:16px;margin-bottom:22px; }
+    .logo{
+      width:46px;height:46px;border-radius:12px;
+      background: linear-gradient(135deg,var(--accent),#06b6d4);
+      box-shadow: var(--shadow);
+      display:grid;place-items:center;
+      color:white;font-weight:800;font-size:15px;
+    }
+    h1{font-size: clamp(28px, 4vw, 38px); line-height:1.12; margin:0;}
+    p.lead{color:var(--muted);max-width:65ch;margin:6px 0 24px}
+
+    .card{ background:var(--card); border:1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow); padding:18px; }
+    .uploader{ display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between; }
+    input[type="file"]{
+      display:block; border:1px dashed var(--border); background:transparent;
+      padding:12px 14px; border-radius:12px; width:100%; max-width:520px; color:var(--muted);
+    }
+    .btn{
+      appearance:none;border:0;cursor:pointer;background:var(--accent);color:white;font-weight:600;
+      padding:12px 18px;border-radius:12px;
+      transition: transform .05s ease, box-shadow .2s ease, background .2s ease;
+      box-shadow: 0 6px 14px rgba(37,99,235,.25);
+    }
+    .btn:hover{ background:var(--accent-2); transform: translateY(-1px); }
+    .btn:active{ transform: translateY(0); }
+    .result{ margin-top:18px; display:none; }
+    .status{ display:flex;align-items:center;gap:10px;margin-bottom:10px; color:var(--ok);font-weight:700; }
+    .dot{width:10px;height:10px;border-radius:999px;background:var(--ok);box-shadow:0 0 0 3px rgba(22,163,74,.15)}
+    .grid{ display:grid;grid-template-columns: 180px 1fr;gap:10px 16px; }
+    .grid .label{color:var(--muted);font-weight:600}
+    .divider{height:1px;background:var(--border);margin:12px 0}
+    a.link{ color:var(--accent);text-decoration: none;font-weight:700; }
+    a.link:hover{text-decoration:underline}
+    .footer{margin-top:26px;color:var(--muted);font-size:13px;text-align:center}
+    @media (max-width:560px){
+      .grid{grid-template-columns: 1fr; }
+      .grid .label{opacity:.8}
+      .uploader{gap:10px}
+      input[type="file"]{max-width:100%}
+      .btn{width:100%}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">G1</div>
+      <div>
+        <h1>Fitness → RDF/Turtle</h1>
+        <p class="lead">
+          Project by <strong>Group 1</strong> · Upload a <code>.tcx</code> file to extract activity stats,
+          build an RDF graph with the ontology, and download the result as Turtle.
+        </p>
+      </div>
+    </header>
+
+    <form id="form" class="card uploader">
+      <input type="file" id="file" name="file" accept=".tcx" required />
+      <button class="btn" type="submit">Convert</button>
+    </form>
+
+    <section id="result" class="card result">
+      <div class="status"><span class="dot"></span>Conversion successful</div>
+      <div class="grid" id="stats"></div>
+      <div class="divider"></div>
+      <p id="download"></p>
+    </section>
+
+    <div class="footer">Group 1 · Data Ecosystems Lab · RWTH Aachen · 2025</div>
+  </div>
+
+  <script>
+    const form = document.getElementById("form");
+    const result = document.getElementById("result");
+    const stats = document.getElementById("stats");
+    const download = document.getElementById("download");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      result.style.display = "none";
+      stats.innerHTML = "";
+      download.innerHTML = "";
+
+      const fd = new FormData(form);
+      const r = await fetch("/upload", { method: "POST", body: fd });
+
+      if (!r.ok) {
+        const err = await r.json().catch(()=>({error:"Upload failed"}));
+        alert(err.error || "Upload failed");
+        return;
+      }
+
+      const data = await r.json();
+      const nice = {
+        duration: data.durationXSD || `PT${data.durationSec}S`,
+        avgHR: data.avgHR != null ? `${data.avgHR} bpm` : "—",
+        maxHR: data.maxHR != null ? `${data.maxHR} bpm` : "—",
+        dist: data.distanceM != null ? `${Number(data.distanceM).toFixed(2)} m` : "—",
+        power: data.totalPower != null ? `${data.totalPower.toFixed ? data.totalPower.toFixed(0) : data.totalPower} W` : "—"
+      };
+      const rows = [
+        ["Sport", data.sport],
+        ["Duration", nice.duration],
+        ["Average HR", nice.avgHR],
+        ["Max HR", nice.maxHR],
+        ["Total Distance", nice.dist],
+        ["Total Power", nice.power]
+      ];
+      stats.innerHTML = rows.map(([k,v]) =>
+        `<div class="label">${k}</div><div>${v}</div>`).join("");
+
+      download.innerHTML = `<a class="link" href="${data.turtleUrl}" download>↓ Download Turtle (.ttl)</a>`;
+      result.style.display = "block";
+      form.reset();
+    });
+  </script>
+</body>
+</html>
