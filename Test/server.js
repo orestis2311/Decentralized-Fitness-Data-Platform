@@ -25,26 +25,52 @@ function toXsdDuration(seconds) {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = seconds % 60;
-  return `PT${h ? h + "H" : ""}${m ? m + "M" : ""}${s ? s + "S" : ""}`;
+  let result = 'PT';
+  if (h > 0) result += h + 'H';
+  if (m > 0) result += m + 'M';
+  if (s > 0 || (h === 0 && m === 0)) result += s + 'S';
+  return result;
 }
-function findWatts(obj) {
-  if (!obj || typeof obj !== "object") return null;
-  if (Object.prototype.hasOwnProperty.call(obj, "Watts")) {
-    const raw = Array.isArray(obj.Watts) ? obj.Watts[0] : obj.Watts;
-    const val = Number(raw);
-    return Number.isFinite(val) ? val : null;
-  }
-  for (const k of Object.keys(obj)) {
-    const v = obj[k];
-    if (v && typeof v === "object") {
-      const w = findWatts(v);
-      if (w != null) return w;
+function findWatts(extensions) {
+  // Handle Garmin TCX extensions with namespace variations
+  if (!extensions || !Array.isArray(extensions)) return null;
+  
+  const ext = extensions[0];
+  if (!ext) return null;
+  
+  // Try different possible paths for watts data
+  // Path 1: ns3:TPX (most common Garmin format)
+  if (ext.TPX && Array.isArray(ext.TPX)) {
+    const tpx = ext.TPX[0];
+    if (tpx && tpx.Watts) {
+      const watts = Array.isArray(tpx.Watts) ? tpx.Watts[0] : tpx.Watts;
+      const val = Number(watts);
+      if (Number.isFinite(val)) return val;
     }
   }
+  
+  // Path 2: Check for ns3:TPX with namespace preserved
+  for (const key of Object.keys(ext)) {
+    if (key.includes('TPX')) {
+      const tpxArray = ext[key];
+      if (Array.isArray(tpxArray) && tpxArray[0]) {
+        const tpx = tpxArray[0];
+        // Look for Watts with or without namespace
+        for (const wKey of Object.keys(tpx)) {
+          if (wKey.includes('Watts')) {
+            const watts = Array.isArray(tpx[wKey]) ? tpx[wKey][0] : tpx[wKey];
+            const val = Number(watts);
+            if (Number.isFinite(val)) return val;
+          }
+        }
+      }
+    }
+  }
+  
   return null;
 }
 
-/* ===== Core converter (buffer -> {ttl, stats}) ===== */
+/* ===== Core converter (buffer -> {ttl, stats, gpsData}) ===== */
 async function convertTcx(buffer) {
   const tcx = await new Promise((resolve, reject) =>
     xml2js.parseString(buffer, { explicitArray: true }, (e, r) => (e ? reject(e) : resolve(r)))
@@ -61,26 +87,103 @@ async function convertTcx(buffer) {
   const laps  = act.Lap || [];
   const tps   = laps.flatMap(l => (l.Track || []).flatMap(t => t.Trackpoint || []));
 
-  // Stats
-  const times = tps.map(tp => tp.Time?.[0]).filter(Boolean).map(t => new Date(t));
-  const start = times[0], end = times[times.length - 1];
-  const durationSec = (start && end) ? (end - start) / 1000 : 0;
+  // Duration - prefer lap TotalTimeSeconds, fallback to time difference
+  let durationSec = laps.reduce((sum, lap) => {
+    const lapTime = Number(lap.TotalTimeSeconds?.[0]);
+    return sum + (Number.isFinite(lapTime) ? lapTime : 0);
+  }, 0);
 
-  const hrVals = tps.map(tp => Number(tp.HeartRateBpm?.[0]?.Value?.[0])).filter(Number.isFinite);
-  const avgHR = hrVals.length ? Math.round(hrVals.reduce((a,b)=>a+b,0) / hrVals.length) : null;
-  const maxHR = hrVals.length ? Math.max(...hrVals) : null;
+  if (!durationSec && tps.length > 1) {
+    const times = tps.map(tp => tp.Time?.[0]).filter(Boolean).map(t => new Date(t));
+    const start = times[0], end = times[times.length - 1];
+    if (start && end) durationSec = (end - start) / 1000;
+  }
 
+  // Heart Rate - prefer lap summary values
+  let avgHR = null, maxHR = null;
+  
+  // Try to get from lap summary first
+  if (laps.length > 0) {
+    const lapAvgValues = laps
+      .map(l => Number(l.AverageHeartRateBpm?.[0]?.Value?.[0]))
+      .filter(Number.isFinite);
+    const lapMaxValues = laps
+      .map(l => Number(l.MaximumHeartRateBpm?.[0]?.Value?.[0]))
+      .filter(Number.isFinite);
+    
+    if (lapAvgValues.length > 0) {
+      avgHR = Math.round(lapAvgValues.reduce((a,b)=>a+b,0) / lapAvgValues.length);
+    }
+    if (lapMaxValues.length > 0) {
+      maxHR = Math.max(...lapMaxValues);
+    }
+  }
+
+  // Fallback to trackpoint HR if lap summary not available
+  if (avgHR === null || maxHR === null) {
+    const hrVals = tps.map(tp => Number(tp.HeartRateBpm?.[0]?.Value?.[0])).filter(Number.isFinite);
+    if (hrVals.length > 0) {
+      if (avgHR === null) avgHR = Math.round(hrVals.reduce((a,b)=>a+b,0) / hrVals.length);
+      if (maxHR === null) maxHR = Math.max(...hrVals);
+    }
+  }
+
+  // Distance - sum from laps
   const totalDistance = laps
     .map(l => Number(l.DistanceMeters?.[0]))
     .filter(Number.isFinite)
     .reduce((a,b)=>a+b, 0) || null;
 
+  // Power - calculate average power (not sum)
   const watts = [];
   for (const tp of tps) {
-    const w = tp.Extensions?.[0] ? findWatts(tp.Extensions[0]) : null;
+    const w = findWatts(tp.Extensions);
     if (Number.isFinite(w)) watts.push(w);
   }
-  const totalPower = watts.length ? watts.reduce((a,b)=>a+b,0) : null;
+  
+  // Debug: show extensions structure
+  if (watts.length === 0 && tps.length > 0) {
+    console.log('DEBUG: Extensions structure:', JSON.stringify(tps[0].Extensions, null, 2));
+  }
+  
+  const avgPower = watts.length > 0 ? Math.round(watts.reduce((a,b)=>a+b,0) / watts.length) : null;
+  
+  console.log('Power values found:', watts.length > 100 ? `[${watts.slice(0, 10).join(', ')}, ... ${watts.length - 10} more items]` : watts);
+  console.log('Average power:', avgPower);
+
+  // GPS data for map
+  const gpsData = tps
+    .map(tp => {
+      const pos = tp.Position?.[0];
+      const lat = Number(pos?.LatitudeDegrees?.[0]);
+      const lon = Number(pos?.LongitudeDegrees?.[0]);
+      return (Number.isFinite(lat) && Number.isFinite(lon)) ? [lat, lon] : null;
+    })
+    .filter(Boolean);
+
+  // Detailed trackpoint data for map popups
+  const trackpointDetails = tps
+    .map(tp => {
+      const pos = tp.Position?.[0];
+      const lat = Number(pos?.LatitudeDegrees?.[0]);
+      const lon = Number(pos?.LongitudeDegrees?.[0]);
+      
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+      
+      const alt = Number(tp.AltitudeMeters?.[0]);
+      const hr = Number(tp.HeartRateBpm?.[0]?.Value?.[0]);
+      const power = findWatts(tp.Extensions);
+      
+      return {
+        lat,
+        lon,
+        time: tp.Time?.[0] || null,
+        altitude: Number.isFinite(alt) ? alt : null,
+        heartRate: Number.isFinite(hr) ? hr : null,
+        power: Number.isFinite(power) ? power : null
+      };
+    })
+    .filter(Boolean);
 
   // RDF graph
   const activity = FIT("activity1");
@@ -89,11 +192,11 @@ async function convertTcx(buffer) {
   g.add(person, RDF("type"), FOAF("Person"));
   g.add(activity, FIT("performedBy"), person);
 
-  if (durationSec)        g.add(activity, FIT("duration"),          $rdf.literal(toXsdDuration(durationSec), null, XSD("duration")));
-  if (avgHR !== null)     g.add(activity, FIT("averageHeartRate"),  $rdf.literal(String(avgHR), null, XSD("decimal")));
-  if (maxHR !== null)     g.add(activity, FIT("maxHeartRate"),      $rdf.literal(String(maxHR), null, XSD("integer")));
-  if (totalDistance!==null) g.add(activity, FIT("totalDistance"),    $rdf.literal(String(totalDistance), null, XSD("float")));
-  if (totalPower !== null)  g.add(activity, FIT("totalPowerOutput"), $rdf.literal(String(totalPower), null, XSD("float")));
+  if (durationSec)          g.add(activity, FIT("duration"),          $rdf.literal(toXsdDuration(durationSec), null, XSD("duration")));
+  if (avgHR !== null)       g.add(activity, FIT("averageHeartRate"),  $rdf.literal(String(avgHR), null, XSD("integer")));
+  if (maxHR !== null)       g.add(activity, FIT("maxHeartRate"),      $rdf.literal(String(maxHR), null, XSD("integer")));
+  if (totalDistance!==null) g.add(activity, FIT("totalDistance"),     $rdf.literal(String(totalDistance), null, XSD("decimal")));
+  if (avgPower !== null)    g.add(activity, FIT("averagePowerOutput"), $rdf.literal(String(avgPower), null, XSD("decimal")));
 
   const device = FIT("device1");
   g.add(device, RDF("type"), FIT("Device"));
@@ -113,11 +216,14 @@ async function convertTcx(buffer) {
     const pos = tp.Position?.[0];
     const lat = pos?.LatitudeDegrees?.[0];
     const lon = pos?.LongitudeDegrees?.[0];
+    const alt = tp.AltitudeMeters?.[0];
     const hr  = tp.HeartRateBpm?.[0]?.Value?.[0];
-    const w   = tp.Extensions?.[0] ? findWatts(tp.Extensions[0]) : null;
+    const w   = findWatts(tp.Extensions);
 
+    // GPS and altitude on SensorData
     if (lat) g.add(sdNode, FIT("latitude"),  $rdf.literal(String(lat), null, XSD("decimal")));
     if (lon) g.add(sdNode, FIT("longitude"), $rdf.literal(String(lon), null, XSD("decimal")));
+    if (alt) g.add(sdNode, FIT("altitude"),  $rdf.literal(String(alt), null, XSD("decimal")));
     if (hr)  g.add(sdNode, FIT("heartRate"), $rdf.literal(String(hr), null, XSD("integer")));
     if (w!=null) g.add(sdNode, FIT("powerOutput"), $rdf.literal(String(w), null, XSD("float")));
   });
@@ -129,9 +235,16 @@ async function convertTcx(buffer) {
   return {
     ttl,
     stats: {
-      sport, durationSec: Math.round(durationSec), durationXSD: toXsdDuration(durationSec),
-      avgHR, maxHR, distanceM: totalDistance, totalPower
-    }
+      sport, 
+      durationSec: Math.round(durationSec), 
+      durationXSD: toXsdDuration(durationSec),
+      avgHR, 
+      maxHR, 
+      distanceM: totalDistance, 
+      avgPower
+    },
+    gpsData,
+    trackpointDetails
   };
 }
 
@@ -140,7 +253,7 @@ app.post("/upload", upload.single("file"), async (req, res) => {
   try {
     const filePath = req.file.path;
     const buffer = fs.readFileSync(filePath);
-    const { ttl, stats } = await convertTcx(buffer);
+    const { ttl, stats, gpsData, trackpointDetails } = await convertTcx(buffer);
 
     // save TTL under public/ so it's downloadable
     if (!fs.existsSync("public")) fs.mkdirSync("public");
@@ -153,9 +266,14 @@ app.post("/upload", upload.single("file"), async (req, res) => {
     // cleanup upload
     fs.unlink(filePath, () => {});
 
+    console.log('Converted activity:', stats);
+    console.log('GPS points:', gpsData.length);
+
     res.json({
       ...stats,
-      turtleUrl: `/ttl/${outName}`
+      turtleUrl: `/ttl/${outName}`,
+      gpsData,
+      trackpointDetails
     });
   } catch (e) {
     console.error(e);
