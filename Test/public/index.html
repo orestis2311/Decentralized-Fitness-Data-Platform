@@ -4,83 +4,367 @@
   <meta charset="utf-8" />
   <title>Group 1 · Fitness → RDF/Turtle</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <style>
     :root{
-      --bg: #f6f7fb;
-      --card: #ffffff;
-      --text: #111827;
-      --muted:#6b7280;
-      --accent:#2563eb;
-      --accent-2:#1d4ed8;
-      --ok:#16a34a;
-      --border:#e5e7eb;
-      --shadow: 0 10px 25px rgba(0,0,0,.06);
-      --radius: 16px;
+      --bg: #0a0e1a;
+      --bg-gradient-1: rgba(59, 130, 246, 0.15);
+      --bg-gradient-2: rgba(16, 185, 129, 0.12);
+      --card: #111827;
+      --card-hover: #1f2937;
+      --text: #f9fafb;
+      --text-secondary: #d1d5db;
+      --muted:#9ca3af;
+      --accent:#3b82f6;
+      --accent-hover:#2563eb;
+      --accent-glow: rgba(59, 130, 246, 0.4);
+      --success:#10b981;
+      --success-glow: rgba(16, 185, 129, 0.3);
+      --border:#1f2937;
+      --border-hover:#374151;
+      --shadow: 0 20px 50px rgba(0,0,0,.4);
+      --shadow-glow: 0 0 40px rgba(59, 130, 246, 0.15);
+      --radius: 20px;
     }
-    @media (prefers-color-scheme: dark){
-      :root{
-        --bg:#0b1020;
-        --card:#0f172a;
-        --text:#e5e7eb;
-        --muted:#9ca3af;
-        --accent:#3b82f6;
-        --accent-2:#2563eb;
-        --ok:#22c55e;
-        --border:#1f2a44;
-        --shadow: 0 10px 25px rgba(0,0,0,.35);
-      }
+    
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
     }
-    *{box-sizing:border-box}
-    body{
-      margin:0;
-      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans";
-      color:var(--text);
-      background: radial-gradient(1200px 600px at 10% -5%, rgba(37,99,235,.12), transparent 45%),
-                  radial-gradient(900px 500px at 110% 10%, rgba(22,163,74,.10), transparent 45%),
-                  var(--bg);
+    
+    @keyframes shimmer {
+      0% { background-position: -1000px 0; }
+      100% { background-position: 1000px 0; }
     }
-    .container{ max-width: 960px; margin: 48px auto; padding: 0 20px; }
-    header{ display:flex;align-items:center;gap:16px;margin-bottom:22px; }
-    .logo{
-      width:46px;height:46px;border-radius:12px;
-      background: linear-gradient(135deg,var(--accent),#06b6d4);
-      box-shadow: var(--shadow);
-      display:grid;place-items:center;
-      color:white;font-weight:800;font-size:15px;
+    
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 20px var(--accent-glow); }
+      50% { box-shadow: 0 0 40px var(--accent-glow), 0 0 60px var(--accent-glow); }
     }
-    h1{font-size: clamp(28px, 4vw, 38px); line-height:1.12; margin:0;}
-    p.lead{color:var(--muted);max-width:65ch;margin:6px 0 24px}
 
-    .card{ background:var(--card); border:1px solid var(--border);
-      border-radius: var(--radius); box-shadow: var(--shadow); padding:18px; }
-    .uploader{ display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between; }
+    *{box-sizing:border-box; margin:0; padding:0;}
+    
+    body{
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+      color: var(--text);
+      background: var(--bg);
+      position: relative;
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+    
+    body::before {
+      content: '';
+      position: fixed;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: 
+        radial-gradient(circle at 20% 20%, var(--bg-gradient-1), transparent 40%),
+        radial-gradient(circle at 80% 80%, var(--bg-gradient-2), transparent 40%);
+      animation: float 20s ease-in-out infinite;
+      z-index: 0;
+      pointer-events: none;
+    }
+    
+    .container{ 
+      max-width: 1100px; 
+      margin: 0 auto; 
+      padding: 60px 24px 80px; 
+      position: relative;
+      z-index: 1;
+    }
+    
+    header{ 
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      margin-bottom: 48px;
+      
+    }
+    
+    .logo{
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #3b82f6 0%, #10b981 100%);
+      box-shadow: 0 10px 40px rgba(59, 130, 246, 0.4), 0 0 0 1px rgba(255,255,255,0.1) inset;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-weight: 900;
+      font-size: 24px;
+      letter-spacing: -1px;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .logo::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: linear-gradient(45deg, transparent, rgba(255,255,255,0.1), transparent);
+      transform: rotate(45deg);
+      animation: shimmer 3s infinite;
+    }
+    
+    h1{
+      font-size: clamp(32px, 5vw, 48px); 
+      line-height: 1.1; 
+      font-weight: 900;
+      background: linear-gradient(135deg, #ffffff 0%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 8px;
+    }
+    
+    p.lead{
+      color: var(--text-secondary);
+      font-size: 16px;
+      max-width: 65ch;
+      line-height: 1.7;
+    }
+    
+    p.lead strong {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    
+    p.lead code {
+      background: rgba(59, 130, 246, 0.1);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 14px;
+      color: var(--accent);
+      border: 1px solid rgba(59, 130, 246, 0.2);
+    }
+
+    .card{ 
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 32px;
+      position: relative;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(10px);
+    }
+    
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    }
+    
+    .card:hover {
+      border-color: var(--border-hover);
+      box-shadow: var(--shadow), var(--shadow-glow);
+      transform: translateY(-2px);
+    }
+    
+    .uploader{ 
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    
     input[type="file"]{
-      display:block; border:1px dashed var(--border); background:transparent;
-      padding:12px 14px; border-radius:12px; width:100%; max-width:520px; color:var(--muted);
+      flex: 1;
+      min-width: 300px;
+      border: 2px dashed var(--border);
+      background: rgba(255,255,255,0.02);
+      padding: 20px 24px;
+      border-radius: 16px;
+      color: var(--muted);
+      font-size: 15px;
+      transition: all 0.3s ease;
+      cursor: pointer;
     }
+    
+    input[type="file"]:hover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.05);
+      color: var(--text-secondary);
+    }
+    
     .btn{
-      appearance:none;border:0;cursor:pointer;background:var(--accent);color:white;font-weight:600;
-      padding:12px 18px;border-radius:12px;
-      transition: transform .05s ease, box-shadow .2s ease, background .2s ease;
-      box-shadow: 0 6px 14px rgba(37,99,235,.25);
+      appearance: none;
+      border: 0;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
+      color: white;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 18px 36px;
+      border-radius: 14px;
+      transition: all 0.3s ease;
+      box-shadow: 0 10px 30px rgba(59, 130, 246, 0.3);
+      position: relative;
+      overflow: hidden;
     }
-    .btn:hover{ background:var(--accent-2); transform: translateY(-1px); }
-    .btn:active{ transform: translateY(0); }
-    .result{ margin-top:18px; display:none; }
-    .status{ display:flex;align-items:center;gap:10px;margin-bottom:10px; color:var(--ok);font-weight:700; }
-    .dot{width:10px;height:10px;border-radius:999px;background:var(--ok);box-shadow:0 0 0 3px rgba(22,163,74,.15)}
-    .grid{ display:grid;grid-template-columns: 180px 1fr;gap:10px 16px; }
-    .grid .label{color:var(--muted);font-weight:600}
-    .divider{height:1px;background:var(--border);margin:12px 0}
-    a.link{ color:var(--accent);text-decoration: none;font-weight:700; }
-    a.link:hover{text-decoration:underline}
-    .footer{margin-top:26px;color:var(--muted);font-size:13px;text-align:center}
-    @media (max-width:560px){
-      .grid{grid-template-columns: 1fr; }
-      .grid .label{opacity:.8}
-      .uploader{gap:10px}
-      input[type="file"]{max-width:100%}
-      .btn{width:100%}
+    
+    .btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      transition: left 0.5s ease;
+    }
+    
+    .btn:hover::before {
+      left: 100%;
+    }
+    
+    .btn:hover:not(:disabled){ 
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 15px 40px rgba(59, 130, 246, 0.4);
+    }
+    
+    .btn:active:not(:disabled){ 
+      transform: translateY(0);
+    }
+    
+    .btn:disabled{ 
+      opacity: 0.6;
+      cursor: not-allowed;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 0.8; }
+    }
+    
+    .result{ 
+      margin-top: 32px;
+      display: none;
+      animation: slideUp 0.5s ease;
+    }
+    
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .status{ 
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      color: var(--success);
+      font-weight: 700;
+      font-size: 18px;
+    }
+    
+    .dot{
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--success);
+      box-shadow: 0 0 0 4px var(--success-glow);
+      animation: pulse-glow 2s ease-in-out infinite;
+    }
+    
+    .grid{ 
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 16px 24px;
+      margin-top: 24px;
+    }
+    
+    .grid .label{
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .grid div:not(.label) {
+      color: var(--text);
+      font-weight: 600;
+      font-size: 18px;
+    }
+    
+    .divider{
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border), transparent);
+      margin: 24px 0;
+    }
+    
+    a.link{ 
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 12px 24px;
+      border-radius: 12px;
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.2);
+      transition: all 0.3s ease;
+    }
+    
+    a.link:hover{
+      background: rgba(59, 130, 246, 0.2);
+      border-color: var(--accent);
+      transform: translateX(4px);
+    }
+    
+    #map{
+      height: 420px;
+      border-radius: 16px;
+      margin: 24px 0 16px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,255,255,0.05) inset;
+    }
+    
+    .map-info{
+      color: var(--muted);
+      font-size: 14px;
+      text-align: center;
+      font-style: italic;
+    }
+    
+    .footer{
+      margin-top: 80px;
+      padding-top: 40px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 14px;
+      text-align: center;
+    }
+    
+    @media (max-width:768px){
+      .container{ padding: 40px 20px 60px; }
+      header{ flex-direction: column; text-align: center; }
+      .logo{ width: 56px; height: 56px; font-size: 20px; }
+      h1{ font-size: 32px; }
+      .grid{ grid-template-columns: 1fr; gap: 12px; }
+      .grid .label{ font-size: 12px; }
+      .uploader{ flex-direction: column; }
+      input[type="file"]{ min-width: 100%; }
+      .btn{ width: 100%; }
+      #map{ height: 300px; }
+      .card{ padding: 24px; }
     }
   </style>
 </head>
@@ -99,11 +383,13 @@
 
     <form id="form" class="card uploader">
       <input type="file" id="file" name="file" accept=".tcx" required />
-      <button class="btn" type="submit">Convert</button>
+      <button class="btn" type="submit" id="submitBtn">Convert</button>
     </form>
 
     <section id="result" class="card result">
       <div class="status"><span class="dot"></span>Conversion successful</div>
+      <div id="map"></div>
+      <div class="map-info" id="mapInfo"></div>
       <div class="grid" id="stats"></div>
       <div class="divider"></div>
       <p id="download"></p>
@@ -112,49 +398,207 @@
     <div class="footer">Group 1 · Data Ecosystems Lab · RWTH Aachen · 2025</div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
     const form = document.getElementById("form");
     const result = document.getElementById("result");
     const stats = document.getElementById("stats");
     const download = document.getElementById("download");
+    const submitBtn = document.getElementById("submitBtn");
+    const mapInfo = document.getElementById("mapInfo");
+    let map = null;
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       result.style.display = "none";
       stats.innerHTML = "";
       download.innerHTML = "";
+      mapInfo.innerHTML = "";
+      
+      // Show loading state
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Converting...";
 
-      const fd = new FormData(form);
-      const r = await fetch("/upload", { method: "POST", body: fd });
+      try {
+        const fd = new FormData(form);
+        const r = await fetch("/upload", { method: "POST", body: fd });
 
-      if (!r.ok) {
-        const err = await r.json().catch(()=>({error:"Upload failed"}));
-        alert(err.error || "Upload failed");
-        return;
+        if (!r.ok) {
+          const err = await r.json().catch(()=>({error:"Upload failed"}));
+          alert(err.error || "Upload failed");
+          return;
+        }
+
+        const data = await r.json();
+        
+        console.log('Received data:', data);
+        console.log('GPS data points:', data.gpsData?.length || 0);
+        
+        const nice = {
+          duration: data.durationXSD || `PT${data.durationSec}S`,
+          avgHR: data.avgHR != null ? `${data.avgHR} bpm` : "—",
+          maxHR: data.maxHR != null ? `${data.maxHR} bpm` : "—",
+          dist: data.distanceM != null ? `${(data.distanceM / 1000).toFixed(2)} km` : "—",
+          power: data.avgPower != null ? `${Math.round(data.avgPower)} W avg` : "—"
+        };
+        
+        const rows = [
+          ["Sport", data.sport],
+          ["Duration", nice.duration],
+          ["Average HR", nice.avgHR],
+          ["Max HR", nice.maxHR],
+          ["Total Distance", nice.dist],
+          ["Average Power", nice.power]
+        ];
+        
+        stats.innerHTML = rows.map(([k,v]) =>
+          `<div class="label">${k}</div><div>${v}</div>`).join("");
+
+        download.innerHTML = `<a class="link" href="${data.turtleUrl}" download>↓ Download Turtle (.ttl)</a>`;
+        
+        // Render map if GPS data available
+        if (data.gpsData && data.gpsData.length > 0) {
+          // Remove old map if exists
+          if (map) {
+            map.remove();
+            map = null;
+          }
+          
+          // Small delay to ensure container is visible
+          await new Promise(resolve => setTimeout(resolve, 100));
+          
+          // Create new map
+          map = L.map('map');
+          
+          // Add tile layer with error handling
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap',
+            maxZoom: 19,
+            crossOrigin: true
+          }).addTo(map);
+
+          // Add route polyline
+          const polyline = L.polyline(data.gpsData, {
+            color: '#2563eb',
+            weight: 4,
+            opacity: 0.8,
+            lineCap: 'round',
+            lineJoin: 'round'
+          }).addTo(map);
+
+          // Determine sampling rate for markers based on trackpoint count
+          const totalPoints = data.trackpointDetails.length;
+          let sampleRate;
+          if (totalPoints <= 10) {
+            sampleRate = 1; // Show all points
+          } else if (totalPoints <= 100) {
+            sampleRate = 5; // Every 5th point
+          } else if (totalPoints <= 500) {
+            sampleRate = 20; // Every 20th point
+          } else {
+            sampleRate = Math.floor(totalPoints / 25); // ~25 points total
+          }
+
+          // Helper function to create popup content
+          const createPopup = (tp, idx, isFirst, isLast) => {
+            let content = `<div style="min-width:180px"><strong>${
+              isFirst ? '🟢 Start' : isLast ? '🔴 End' : '📍 Trackpoint'
+            } #${idx + 1}</strong>`;
+            
+            if (totalPoints > 50) {
+              content += ` <span style="color:#666;font-size:11px">(of ${totalPoints})</span>`;
+            }
+            content += '<br>';
+            
+            if (tp.time) {
+              const time = new Date(tp.time);
+              content += `⏰ ${time.toLocaleTimeString()}<br>`;
+            }
+            if (tp.lat != null && tp.lon != null) {
+              content += `📍 ${tp.lat.toFixed(6)}, ${tp.lon.toFixed(6)}<br>`;
+            }
+            if (tp.altitude != null) {
+              content += `⛰️ ${tp.altitude.toFixed(1)} m elevation<br>`;
+            }
+            if (tp.heartRate != null) {
+              content += `❤️ ${tp.heartRate} bpm<br>`;
+            }
+            if (tp.power != null) {
+              content += `⚡ ${tp.power} W<br>`;
+            }
+            
+            return content + '</div>';
+          };
+
+          // Add start marker (always show)
+          const firstTp = data.trackpointDetails[0];
+          L.circleMarker([firstTp.lat, firstTp.lon], {
+            radius: 10,
+            fillColor: '#16a34a',
+            color: '#fff',
+            weight: 3,
+            opacity: 1,
+            fillOpacity: 1,
+            zIndexOffset: 1000
+          }).addTo(map).bindPopup(createPopup(firstTp, 0, true, false));
+
+          // Add end marker (always show)
+          const lastIdx = data.trackpointDetails.length - 1;
+          const lastTp = data.trackpointDetails[lastIdx];
+          L.circleMarker([lastTp.lat, lastTp.lon], {
+            radius: 10,
+            fillColor: '#dc2626',
+            color: '#fff',
+            weight: 3,
+            opacity: 1,
+            fillOpacity: 1,
+            zIndexOffset: 999
+          }).addTo(map).bindPopup(createPopup(lastTp, lastIdx, false, true));
+
+          // Add sampled intermediate markers (skip first and last)
+          for (let i = sampleRate; i < lastIdx; i += sampleRate) {
+            const tp = data.trackpointDetails[i];
+            L.circleMarker([tp.lat, tp.lon], {
+              radius: 5,
+              fillColor: '#3b82f6',
+              color: '#fff',
+              weight: 2,
+              opacity: 0.8,
+              fillOpacity: 0.7,
+              zIndexOffset: 500
+            }).addTo(map).bindPopup(createPopup(tp, i, false, false));
+          }
+
+          // Fit map to route with padding
+          map.fitBounds(polyline.getBounds(), { 
+            padding: [30, 30],
+            maxZoom: 16 
+          });
+          
+          // Force map to recalculate size and refresh tiles
+          setTimeout(() => {
+            if (map) {
+              map.invalidateSize();
+            }
+          }, 200);
+
+          const markerCount = Math.floor((lastIdx - 1) / sampleRate) + 2; // +2 for start/end
+          mapInfo.innerHTML = `${totalPoints} GPS trackpoints recorded - Showing ${markerCount} interactive markers (click for details)`;
+        } else {
+          document.getElementById('map').innerHTML = 
+            '<div style="display:grid;place-items:center;height:100%;color:var(--muted)">No GPS data available</div>';
+          mapInfo.innerHTML = "This activity contains no GPS coordinates";
+        }
+        
+        result.style.display = "block";
+        form.reset();
+      } catch (err) {
+        console.error('Error:', err);
+        alert("An error occurred: " + err.message);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Convert";
       }
-
-      const data = await r.json();
-      const nice = {
-        duration: data.durationXSD || `PT${data.durationSec}S`,
-        avgHR: data.avgHR != null ? `${data.avgHR} bpm` : "—",
-        maxHR: data.maxHR != null ? `${data.maxHR} bpm` : "—",
-        dist: data.distanceM != null ? `${Number(data.distanceM).toFixed(2)} m` : "—",
-        power: data.totalPower != null ? `${data.totalPower.toFixed ? data.totalPower.toFixed(0) : data.totalPower} W` : "—"
-      };
-      const rows = [
-        ["Sport", data.sport],
-        ["Duration", nice.duration],
-        ["Average HR", nice.avgHR],
-        ["Max HR", nice.maxHR],
-        ["Total Distance", nice.dist],
-        ["Total Power", nice.power]
-      ];
-      stats.innerHTML = rows.map(([k,v]) =>
-        `<div class="label">${k}</div><div>${v}</div>`).join("");
-
-      download.innerHTML = `<a class="link" href="${data.turtleUrl}" download>↓ Download Turtle (.ttl)</a>`;
-      result.style.display = "block";
-      form.reset();
     });
   </script>
 </body>
