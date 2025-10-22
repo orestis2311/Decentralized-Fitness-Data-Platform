@@ -1,0 +1,232 @@
+/* -------- Header -------- */
+.upload-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.upload-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.upload-title {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0;
+}
+
+/* -------- Outer Box -------- */
+.upload-box {
+  width: 420px;
+  background-color: #ffffff;
+  border: 1px solid #dce1eb;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  margin: 30px auto; /* Center horizontally */
+}
+
+/* -------- Inner Upload Area -------- */
+.innerUpload-box {
+  display:flex;
+  align-items: center;
+  flex-direction: column;
+
+  border: 2px dashed #c0c4cc;
+  padding: 10px;
+  border-radius: 8px;
+  background-color: #f9fafb;
+  text-align: center; /* ✅ Center content */
+}
+
+.file-name {
+  font-size: 14px;
+  color: #333;
+  white-space: nowrap;
+  margin-top: 20px;
+}
+/* Cloud icon */
+.cloud-icon {
+  width: 45px;
+  padding-bottom: 0px;
+  margin-bottom: 0px;
+}
+
+/* Main upload text */
+.upload-text {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 5px 0;
+  color: #5b5959;
+}
+
+/* Upload button */
+.upload-btn {
+  background-color: #0066ff;
+  color: white;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  margin-top: 20px;
+  align-self: flex-start;   /* ✅ only the button goes to the left */
+
+
+}
+.upload-btn:hover {
+  background-color: #0052cc;
+}
+
+/* Supported formats */
+.supported {
+  text-align: left;
+  margin-top: 12px;
+}
+
+.supported-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #3b3b3b;
+  margin-bottom: 6px;
+}
+
+.badge-row {
+  display: flex;
+  gap: 8px;
+}
+
+.badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 9999px; /* pill */
+  border: 1px solid transparent;
+  line-height: 1;
+}
+
+/* Colors to match the look */
+.badge-fit {
+  background: #e8f1ff;
+  color: #1f5eff;
+  border-color: #cfe2ff;
+}
+
+.badge-tcx {
+  background: #e9f9ee;
+  color: #2c9a50;
+  border-color: #cdeed8;
+}
+
+.hidden-input {
+  display: none;
+}
+
+.button-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between; /* Push Upload button to right */
+  width: 100%; /* Stretch row full width */
+  margin-top: 30px;
+}
+
+
+.upload-confirm-btn {
+  background-color: #0066ff; /* green upload button */
+  color: white;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  margin-top: auto;
+}
+
+.upload-confirm-btn:hover {
+  background-color: #0052cc;
+}
+
+.left-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Container for the download link */
+.download-footer {
+  margin-top: 12px;
+  text-align: left;           /* align with your card content */
+  padding-top: 10px;
+  border-top: 1px solid #e0e0e0;  /* subtle separator */
+}
+
+/* The actual link */
+.ttlDownload-a {
+  display: inline-block;
+  font-weight: 600;
+  color: #1a73e8;             /* Google-blue style link */
+  text-decoration: none;
+  font-size: 0.95rem;
+  transition: color 0.2s ease, transform 0.1s ease;
+}
+
+.ttlDownload-a:hover {
+  color: #0b59d0;
+  text-decoration: underline;
+  transform: translateY(-1px);
+}
+
+.ttlDownload-a:active {
+  transform: translateY(0);
+}
+
+.loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #e5e7eb;        /* light gray track */
+  border-top-color: #111827;         /* dark “indicator” */
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+
+/* Base button style shared across buttons */
+.upload-btn,
+.upload-confirm-btn,
+.newFileSelection-btn {
+  background-color: #007bff;  /* match your theme color */
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.2s ease-in-out;
+}
+
+.upload-btn:hover,
+.upload-confirm-btn:hover,
+.newFileSelection-btn:hover {
+  background-color: #0056b3;
+}
+
+/* Specific centering and optional layout for Done button */
+.newFileSelection-btn {
+  display: block;              /* makes it take full line */
+  margin: 10px auto;           /* centers horizontally */
+  text-align: center;          /* centers text */
+  width: fit-content;          /* prevents it from stretching */
+}
