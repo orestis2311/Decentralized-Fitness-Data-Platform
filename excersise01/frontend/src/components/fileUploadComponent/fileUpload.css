@@ -38,7 +38,7 @@
   padding: 10px;
   border-radius: 8px;
   background-color: #f9fafb;
-  text-align: center; /* ✅ Center content */
+  text-align: center; /* Center content */
 }
 
 .file-name {
@@ -72,7 +72,7 @@
   cursor: pointer;
   font-size: 14px;
   margin-top: 20px;
-  align-self: flex-start;   /* ✅ only the button goes to the left */
+  align-self: flex-start;   /* only the button goes to the left */
 
 
 }
@@ -108,7 +108,7 @@
   line-height: 1;
 }
 
-/* Colors to match the look */
+
 .badge-fit {
   background: #e8f1ff;
   color: #1f5eff;
@@ -207,7 +207,7 @@
 .upload-btn,
 .upload-confirm-btn,
 .newFileSelection-btn {
-  background-color: #007bff;  /* match your theme color */
+  background-color: #007bff;  
   color: white;
   border: none;
   padding: 10px 20px;
