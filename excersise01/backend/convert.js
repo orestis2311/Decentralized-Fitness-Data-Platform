@@ -1,16 +1,162 @@
 // fix this logic
 
 // convert.js (module)
+
 const xml2js = require("xml2js");
 const $rdf = require("rdflib");
 
-// Proper rdflib namespaces
 const RDF  = $rdf.Namespace("http://www.w3.org/1999/02/22-rdf-syntax-ns#");
 const FIT  = $rdf.Namespace("http://example.org/fitness#");
 const FOAF = $rdf.Namespace("http://xmlns.com/foaf/0.1/");
 const XSD  = $rdf.Namespace("http://www.w3.org/2001/XMLSchema#");
 
-const iso = (s) => new Date(s).toISOString();
+let acNo ;
+let lapNo ;
+let trackNo ;
+let trackPointNo ;
+let personNo ;
+let sensorDataNo ;
+let fileID ;
+let deviceNo ;
+let g;
+
+
+function resetVariables(){
+  
+  acNo = 1;
+  lapNo = 1;
+  trackNo = 1;
+  trackPointNo = 1;
+  personNo = 1;
+  sensorDataNo = 1;
+  fileID = 1;
+  deviceNo = 1;
+  g = $rdf.graph();
+
+}
+
+
+//assumption is the activities is done by one person
+async function convertTcxToTtl(tcxText) {
+
+  resetVariables();
+
+  const tcx = await parseXml(tcxText);
+  const db  = tcx.TrainingCenterDatabase;
+
+  const activities = db?.Activities?.[0]?.Activity;
+  const person = FIT("athlete1");
+  g.add(person, RDF("type"), FOAF("Person"));
+
+  activities.forEach((activity, index) => {
+      handleActivity(activity);
+  }); 
+  
+}
+
+
+
+//add all statements that have to do with the activity
+function handleActivity(activity){
+
+  const act = db?.Activities?.[0]?.Activity?.[0];
+  const sport = act.$?.Sport || "Activity";
+
+  //add activity instance creation statement
+  g.add(FIT("ac" + acNo), RDF("type"), FIT(sport));
+  acNo++;
+
+  //handle person
+  g.add(FIT("ac" + acNo), FIT("performedBy"),  FIT("athlete1"));
+
+  //extract data for the activity
+  extractAverageHeartRate(activity);
+  extractMaxHeartRate(activity);
+  extractDuration(activity);
+  extractTotalDistance(activity);
+
+
+}
+
+function extractMaxHeartRate(activity){
+  const laps = activity?.Lap;
+  let maxHeartRates = [];
+  let max = -1;
+
+  laps.forEach((lap) =>{
+    maxHeartRates.push(Number(lap.MaximumHeartRateBpm[0].Value[0]));
+  })
+
+  for(let i = 0; i<maxHeartRates.length; i++){
+    if (maxHeartRates[i] > max){
+      max = maxHeartRates[i];
+    }
+  }
+
+  const subject = FIT("ac" + activityNo);
+  const predicate = FIT("maxHeartRate");
+  const object = $rdf.literal(String(max), null, XSD("integer"));
+
+  g.add(subject,predicate,object);
+
+}
+
+
+function parseXml(text) {
+  return new Promise((resolve, reject) =>
+    xml2js.parseString(text, { explicitArray: true }, (err, obj) =>
+      err ? reject(err) : resolve(obj)
+    )
+  );
+}
+
+function extractAverageHeartRate(activity){
+
+  const laps = activity?.Lap;
+  let avgHeartRates = [];
+  let times = [];
+
+  laps.forEach((lap) =>{
+
+    avgHeartRates.push(Number(lap.AverageHeartRateBpm[0].Value[0]));
+    times.push(Number(lap.TotalTimeSeconds[0]));
+
+  })
+
+  let totalBeats = 0
+  let totalTime = 0;
+  for(let i = 0; i<avgHeartRates.length; i++){
+    totalBeats += times[i]*avgHeartRates[i];
+    totalTime += times[i]; 
+  }
+
+  avgHeartRate = totalBeats/totalTime;
+
+  const subject = FIT("ac" + activityNo);
+  const predicate = FIT("averageHeartRate");
+  const object = $rdf.literal(String(averageHeartRate), null, XSD("decimal"));
+
+  g.add(subject,predicate,object);
+}
+
+function extractDuration(activity){
+
+  const laps = activity?.Lap;
+
+  let duration = 0;
+  laps.forEach((lap) =>{
+
+    duration += Number(lap.TotalTimeSeconds[0]);
+
+  })
+
+  const subject = FIT("ac" + activityNo);
+  const predicate = FIT("duration");
+  const object = $rdf.literal(String(toXsdDuration(duration)), null, XSD("duration"));
+
+  g.add(subject,predicate,object);
+
+}
 
 function toXsdDuration(seconds) {
   seconds = Math.max(0, Math.round(Number(seconds) || 0));
@@ -20,45 +166,29 @@ function toXsdDuration(seconds) {
   return `PT${h ? h + "H" : ""}${m ? m + "M" : ""}${s ? s + "S" : ""}`;
 }
 
-function getCreatorName(activity) {
-  const c = activity?.Creator?.[0];
-  return c?.Name?.[0] || c?.ProductName?.[0] || c?.$?.id || null;
+function extractTotalDistance(activity){
+  
+  const laps = activity?.Lap;
+
+  let totalDistance = 0;
+  for(let i = 0; i<laps.length; i++){
+    totalDistance += Number(laps.DistanceMeters[0]);
+  }
+
+  const subject = FIT("ac" + activityNo);
+  const predicate = FIT("totalDistance");
+  const object = $rdf.literal(String(totalDistance), null, XSD("float"));
+
+  g.add(subject,predicate,object);
+
 }
 
-function maybeNumber(x) {
-  const n = Number(x);
-  return Number.isFinite(n) ? n : null;
-}
+/*
 
-function findWattsFromTP(tp) {
-  // TCX power is often in Garmin extensions like ns3:TPX/ns3:Watts
-  const watts =
-    tp?.Extensions?.[0]?.["ns3:TPX"]?.[0]?.["ns3:Watts"]?.[0] ??
-    tp?.Extensions?.[0]?.["ns2:TPX"]?.[0]?.["ns2:Watts"]?.[0] ??
-    null;
-  return maybeNumber(watts);
-}
-
-// Promisified helpers
-function parseXml(text) {
-  return new Promise((resolve, reject) =>
-    xml2js.parseString(text, { explicitArray: true }, (err, obj) =>
-      err ? reject(err) : resolve(obj)
-    )
-  );
-}
-
-function serializeTurtle(graph, base = "http://example.org/fitness#") {
-  return new Promise((resolve, reject) =>
-    $rdf.serialize(null, graph, base, "text/turtle", (err, ttl) =>
-      err ? reject(err) : resolve(ttl)
-    )
-  );
-}
 
 /**
  * Convert TCX (string) -> TTL (string)
- */
+ 
 async function convertTcxToTtl(tcxText) {
   const tcx = await parseXml(tcxText);
 
@@ -142,4 +272,51 @@ async function convertTcxToTtl(tcxText) {
   return ttl;
 }
 
+// Proper rdflib namespaces
+const RDF  = $rdf.Namespace("http://www.w3.org/1999/02/22-rdf-syntax-ns#");
+const FIT  = $rdf.Namespace("http://example.org/fitness#");
+const FOAF = $rdf.Namespace("http://xmlns.com/foaf/0.1/");
+const XSD  = $rdf.Namespace("http://www.w3.org/2001/XMLSchema#");
+
+const iso = (s) => new Date(s).toISOString();
+
+function toXsdDuration(seconds) {
+  seconds = Math.max(0, Math.round(Number(seconds) || 0));
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return `PT${h ? h + "H" : ""}${m ? m + "M" : ""}${s ? s + "S" : ""}`;
+}
+
+function getCreatorName(activity) {
+  const c = activity?.Creator?.[0];
+  return c?.Name?.[0] || c?.ProductName?.[0] || c?.$?.id || null;
+}
+
+function maybeNumber(x) {
+  const n = Number(x);
+  return Number.isFinite(n) ? n : null;
+}
+
+function findWattsFromTP(tp) {
+  // TCX power is often in Garmin extensions like ns3:TPX/ns3:Watts
+  const watts =
+    tp?.Extensions?.[0]?.["ns3:TPX"]?.[0]?.["ns3:Watts"]?.[0] ??
+    tp?.Extensions?.[0]?.["ns2:TPX"]?.[0]?.["ns2:Watts"]?.[0] ??
+    null;
+  return maybeNumber(watts);
+}
+
+// Promisified helpers
+
+
+function serializeTurtle(graph, base = "http://example.org/fitness#") {
+  return new Promise((resolve, reject) =>
+    $rdf.serialize(null, graph, base, "text/turtle", (err, ttl) =>
+      err ? reject(err) : resolve(ttl)
+    )
+  );
+}
+
+*/
 module.exports = { convertTcxToTtl };

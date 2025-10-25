@@ -17,8 +17,7 @@ const FileUpload = () => {
     const [ttlURL, setTtlURL] = useState("");
     const [ttlName, setTtlName] = useState("");
     const [fileUploaded,setFileUploaded] = useState(false);
-
-
+    const [ttlText, setTtlText] = useState("");
 
 
 
@@ -43,6 +42,8 @@ const resetComponent = () => {
   setTtlURL("");
   setTtlName("");
   setFileUploaded(false);
+  setTtlText("");  
+  URL.revokeObjectURL(ttlURL);
 
 }
 const handleUploadFile = async () => {
@@ -67,7 +68,9 @@ const handleUploadFile = async () => {
 
     const dotIndex = fileName.lastIndexOf(".");
     const ttlFileName = fileName.substring(0,dotIndex) + ".ttl";
+    const text = await blob.text();
 
+    setTtlText(text);
     setTtlURL(url);
     setTtlName(ttlFileName);
     
