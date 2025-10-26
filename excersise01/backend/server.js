@@ -1,12 +1,13 @@
 // server.js
+
+console.log("Server booting…");
+
 const express = require("express");          // <-- require first
 const cors = require("cors");
 const multer = require("multer");
 const { convertTcxToTtl } = require("./convert");
-
 const app = express();
 app.use(cors({ origin: true }));             // or your exact frontend origin
-
 const upload = multer({ storage: multer.memoryStorage() });
 
 app.post("/convert", upload.single("file"), async (req, res) => {

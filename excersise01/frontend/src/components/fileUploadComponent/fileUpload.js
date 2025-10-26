@@ -1,3 +1,4 @@
+
 //Add reset button
 //check that the correct file is being uploaded
 //Add loading icon
@@ -23,44 +24,58 @@ const FileUpload = () => {
 
 // This opens the file explorer
 const handleSelectFile = () => {
+  console.log("Select file was clciked - handleSelectFile");
     fileInputRef.current.click();
 };
 
 // This runs when a file is selected
 const handleFileChange = (e) => {
+  console.log("inside handleFileChange");
   const f = e.target.files?.[0];
-  if (!f) return;
+  if (!f){
+    console.log("f is empty - handleFileChange");
+    return;
+  }
+
   setFile(f);
   setFileName(f.name);
+  console.log("f is not empty - handleFileChange");
+
 };
 
 const resetComponent = () => {
+  if (ttlURL) URL.revokeObjectURL(ttlURL);
   setBusy(false);
   setFile(null);
   setFileName("");
-  fileInputRef = null;
+  if (fileInputRef.current) fileInputRef.current.value = ""; 
   setTtlURL("");
   setTtlName("");
   setFileUploaded(false);
   setTtlText("");  
-  URL.revokeObjectURL(ttlURL);
-
 }
 const handleUploadFile = async () => {
 
+  console.log("File is being uploaded")
+
   //CHECK - use the busy variable to create a loading icon for the user to see that the file is being converted
   //CHECK - create a reset button to reset the whole thing
-  if (!file) return;
+  if (!file){
+    console.log("f is empty - so file upload failed");
+    return;
+  }
   setBusy(true);
 
   try {
     const formData = new FormData();
     formData.append("file", file); // must match upload.single("file")
 
+    console.log("before res from backend");
     const res = await fetch("http://localhost:3001/convert", { // <-- 3001
       method: "POST",
       body: formData,
     });
+    console.log("After res from backend");
     if (!res.ok) throw new Error(await res.text());
 
     const blob = await res.blob();
@@ -73,6 +88,7 @@ const handleUploadFile = async () => {
     setTtlText(text);
     setTtlURL(url);
     setTtlName(ttlFileName);
+    setFileUploaded(true);
     
     //a.click(); uncomment this if u want the file to be downloaded automatically
 
@@ -80,7 +96,6 @@ const handleUploadFile = async () => {
   } catch (err) {
     console.error(err);
   } finally {
-    setFileUploaded(true);
     setBusy(false);
   }
 };
