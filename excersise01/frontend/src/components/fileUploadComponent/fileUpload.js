@@ -8,7 +8,11 @@ import uploadIcon from "../../assets/uploadIcon.png";
 import "./fileUpload.css";
 import cloudUpload from "../../assets/cloudUpload.png";
 
-const FileUpload = () => {
+
+
+
+
+const FileUpload = ({ onConverted, onBusyChange }) => {
 
     let fileInputRef = useRef(null);
     const [fileName, setFileName] = useState("");
@@ -43,9 +47,11 @@ const handleFileChange = (e) => {
 
 };
 
+//cleans both the uploader and the display
 const resetComponent = () => {
   if (ttlURL) URL.revokeObjectURL(ttlURL);
   setBusy(false);
+  onBusyChange?.(false);//tell App we r no longer busy (so display stops showing "Converting…")
   setFile(null);
   setFileName("");
   if (fileInputRef.current) fileInputRef.current.value = ""; 
@@ -65,6 +71,8 @@ const handleUploadFile = async () => {
     return;
   }
   setBusy(true);
+  onBusyChange?.(true); //if onBusyChange exists call it
+
 
   try {
     const formData = new FormData();
@@ -78,8 +86,17 @@ const handleUploadFile = async () => {
     console.log("After res from backend");
     if (!res.ok) throw new Error(await res.text());
 
-    const blob = await res.blob();
+    
+    const ttlText = await res.text(); //get Turtle text for display
+
+
+    const blob = new Blob([ttlText], { type: "text/turtle;charset=utf-8" });//download link
     const url = URL.createObjectURL(blob);
+    setTtlURL(url);
+
+
+    //const blob = await res.blob();
+    //const url = URL.createObjectURL(blob);
 
     const dotIndex = fileName.lastIndexOf(".");
     const ttlFileName = fileName.substring(0,dotIndex) + ".ttl";
@@ -90,13 +107,23 @@ const handleUploadFile = async () => {
     setTtlName(ttlFileName);
     setFileUploaded(true);
     
-    //a.click(); uncomment this if u want the file to be downloaded automatically
+  
 
+
+
+    //a.click(); uncomment this if u want the file to be downloaded automatically
+   
+    onConverted?.(ttlText); //send text upward so the bottom box can show it
+
+    setFileUploaded(true);
 
   } catch (err) {
     console.error(err);
+    onConverted?.("");//clears the turtle display box
+    setFileUploaded(false);//resets the uploader to say that the file didnt upload successfully
   } finally {
     setBusy(false);
+    onBusyChange?.(false);//hides the “Converting…” in the box
   }
 };
 
@@ -106,6 +133,13 @@ const handleUploadFile = async () => {
       {fileName && <span className="file-name">{fileName}</span>}
     </div>
   );
+
+  
+
+
+
+
+
 
   return (
     <div className = "upload-box">
@@ -134,14 +168,14 @@ const handleUploadFile = async () => {
               :(file?
                 (
                   <>
-                  <img className="cloud-icon" src={cloudUpload}/>
+                  <img className="cloud-icon" src={cloudUpload} alt="Upload file icon???idek"/>
                   <p className="upload-text">TCX file selected. Please upload the file or select a new file to upload</p>
                   </>
                 )
                 :
                 (
                   <>
-                  <img className="cloud-icon" src={cloudUpload}/>
+                  <img className="cloud-icon" src={cloudUpload} alt="i dont know what this is"/>
                   <p className="upload-text">Select your TCX file here</p>
                   </>
                 )
