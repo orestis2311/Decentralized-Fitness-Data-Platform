@@ -1,3 +1,4 @@
+
 //Add reset button
 //check that the correct file is being uploaded
 //Add loading icon
@@ -21,48 +22,54 @@ const FileUpload = ({ onConverted, onBusyChange }) => {
     const [ttlURL, setTtlURL] = useState("");
     const [ttlName, setTtlName] = useState("");
     const [fileUploaded,setFileUploaded] = useState(false);
-
-
+    const [ttlText, setTtlText] = useState("");
 
 
 
 // This opens the file explorer
 const handleSelectFile = () => {
+  console.log("Select file was clciked - handleSelectFile");
     fileInputRef.current.click();
 };
 
 // This runs when a file is selected
 const handleFileChange = (e) => {
+  console.log("inside handleFileChange");
   const f = e.target.files?.[0];
-  if (!f) return;
+  if (!f){
+    console.log("f is empty - handleFileChange");
+    return;
+  }
+
   setFile(f);
   setFileName(f.name);
+  console.log("f is not empty - handleFileChange");
+
 };
 
 //cleans both the uploader and the display
 const resetComponent = () => {
+  if (ttlURL) URL.revokeObjectURL(ttlURL);
   setBusy(false);
   onBusyChange?.(false);//tell App we r no longer busy (so display stops showing "Converting…")
   setFile(null);
   setFileName("");
-  //fileInputRef = null;
-  setFileUploaded(false);//hide download link 
+  if (fileInputRef.current) fileInputRef.current.value = ""; 
   setTtlURL("");
   setTtlName("");
   setFileUploaded(false);
-  onConverted?.("");//clear the Turtle text --> makes box go back to plain black
-  
-
-};
-
-
-
-
+  setTtlText("");  
+}
 const handleUploadFile = async () => {
+
+  console.log("File is being uploaded")
 
   //CHECK - use the busy variable to create a loading icon for the user to see that the file is being converted
   //CHECK - create a reset button to reset the whole thing
-  if (!file) return;
+  if (!file){
+    console.log("f is empty - so file upload failed");
+    return;
+  }
   setBusy(true);
   onBusyChange?.(true); //if onBusyChange exists call it
 
@@ -71,10 +78,12 @@ const handleUploadFile = async () => {
     const formData = new FormData();
     formData.append("file", file); // must match upload.single("file")
 
+    console.log("before res from backend");
     const res = await fetch("http://localhost:3001/convert", { // <-- 3001
       method: "POST",
       body: formData,
     });
+    console.log("After res from backend");
     if (!res.ok) throw new Error(await res.text());
 
     
@@ -90,11 +99,13 @@ const handleUploadFile = async () => {
     //const url = URL.createObjectURL(blob);
 
     const dotIndex = fileName.lastIndexOf(".");
-    const ttlFileName = dotIndex > -1 ? fileName.substring(0, dotIndex) + ".ttl" : fileName + ".ttl";//output filename always ends with .ttl
-    //const ttlFileName = fileName.substring(0,dotIndex) + ".ttl";
+    const ttlFileName = fileName.substring(0,dotIndex) + ".ttl";
+    const text = await blob.text();
 
-    //setTtlURL(url);
+    setTtlText(text);
+    setTtlURL(url);
     setTtlName(ttlFileName);
+    setFileUploaded(true);
     
   
 
@@ -111,7 +122,6 @@ const handleUploadFile = async () => {
     onConverted?.("");//clears the turtle display box
     setFileUploaded(false);//resets the uploader to say that the file didnt upload successfully
   } finally {
-    setFileUploaded(true);
     setBusy(false);
     onBusyChange?.(false);//hides the “Converting…” in the box
   }
