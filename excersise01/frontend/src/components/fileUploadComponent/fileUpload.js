@@ -1,262 +1,322 @@
-
-//Add reset button
-//check that the correct file is being uploaded
-//Add loading icon
-
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useCallback } from "react";
 import uploadIcon from "../../assets/uploadIcon.png";
-import "./fileUpload.css";
 import cloudUpload from "../../assets/cloudUpload.png";
+import "./fileUpload.css";
 
+const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData }) => {
+  const inputRef = useRef(null);
+  const [file, setFile] = useState(null);
+  const [fileName, setFileName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [fileUploaded, setFileUploaded] = useState(false);
+  const [ttlURL, setTtlURL] = useState("");
+  const [ttlName, setTtlName] = useState("");
 
+  const API = (process.env.REACT_APP_API_URL || "http://localhost:3001").replace(/\/+$/, "");
 
+  const numLiteral = `([-+]?[0-9]+(?:\\.[0-9]+)?)`;
+  const optType = (xsdType) => `(?:\\^\\^xsd:${xsdType})?`;
 
+  const extractGpsFromTTL = (ttlText) => {
+    // Prefer SensorData nodes (ordered by sd index)
+    const sensorDataPattern = new RegExp(
+      String.raw`fit:sd(\d+)[^\.]*?fit:latitude\s+"${numLiteral}"${optType("decimal|float")}\s*[;,]\s*fit:longitude\s+"${numLiteral}"${optType("decimal|float")}`,
+      "gis"
+    );
 
-const FileUpload = ({ onConverted, onBusyChange }) => {
+    const matches = [...ttlText.matchAll(sensorDataPattern)];
+    if (matches.length > 0) {
+      const sensorData = matches
+        .map((m) => ({
+          idx: parseInt(m[1], 10),
+          lat: parseFloat(m[2]),
+          lon: parseFloat(m[3]),
+        }))
+        .filter(
+          (sd) =>
+            Number.isFinite(sd.lat) &&
+            Number.isFinite(sd.lon) &&
+            Math.abs(sd.lat) <= 90 &&
+            Math.abs(sd.lon) <= 180
+        )
+        .sort((a, b) => a.idx - b.idx);
 
-    let fileInputRef = useRef(null);
-    const [fileName, setFileName] = useState("");
-    const [file, setFile] = useState(null);
-    //const [error, setError] = useState("");
-    const [busy, setBusy] = useState(false);
-    const [ttlURL, setTtlURL] = useState("");
-    const [ttlName, setTtlName] = useState("");
-    const [fileUploaded,setFileUploaded] = useState(false);
-    const [ttlText, setTtlText] = useState("");
+      return sensorData.map((sd) => [sd.lat, sd.lon]);
+    }
 
+    // Fallback: sequential lat/lon search (typed or untyped)
+    const latRe = new RegExp(String.raw`fit:latitude\s+"${numLiteral}"${optType("decimal|float")}`, "gi");
+    const lonRe = new RegExp(String.raw`fit:longitude\s+"${numLiteral}"${optType("decimal|float")}`, "gi");
 
+    const latMatches = [...ttlText.matchAll(latRe)];
+    const lonMatches = [...ttlText.matchAll(lonRe)];
+    const points = [];
+    const minLength = Math.min(latMatches.length, lonMatches.length);
 
-// This opens the file explorer
-const handleSelectFile = () => {
-  console.log("Select file was clciked - handleSelectFile");
-    fileInputRef.current.click();
-};
+    for (let i = 0; i < minLength; i++) {
+      const lat = parseFloat(latMatches[i][1]);
+      const lon = parseFloat(lonMatches[i][1]);
+      if (
+        Number.isFinite(lat) &&
+        Number.isFinite(lon) &&
+        Math.abs(lat) <= 90 &&
+        Math.abs(lon) <= 180
+      ) {
+        points.push([lat, lon]);
+      }
+    }
+    return points;
+  };
 
-// This runs when a file is selected
-const handleFileChange = (e) => {
-  console.log("inside handleFileChange");
-  const f = e.target.files?.[0];
-  if (!f){
-    console.log("f is empty - handleFileChange");
-    return;
-  }
+  const extractStatsFromTTL = (ttlText) => {
+    const durMatch = /fit:duration\s+"(PT[^"]+)"(?:\^\^xsd:duration)?/i.exec(ttlText);
+    const avgHRMatch = new RegExp(
+      String.raw`fit:averageHeartRate\s+"${numLiteral}"${optType("decimal|float|integer")}`,
+      "i"
+    ).exec(ttlText);
+    const avgPowerMatch = new RegExp(
+      String.raw`fit:totalPowerOutput\s+"${numLiteral}"${optType("decimal|float|integer")}`,
+      "i"
+    ).exec(ttlText);
 
-  setFile(f);
-  setFileName(f.name);
-  console.log("f is not empty - handleFileChange");
+    const fmtPT = (pt) => {
+      if (!pt) return null;
+      const h = +(/(\d+)H/i.exec(pt)?.[1] ?? 0);
+      const m = +(/(\d+)M/i.exec(pt)?.[1] ?? 0);
+      const s = +(/(\d+)S/i.exec(pt)?.[1] ?? 0);
+      const pad = (x) => String(x).padStart(2, "0");
+      return `${h}:${pad(m)}:${pad(s)}`;
+    };
 
-};
+    return {
+      duration: fmtPT(durMatch?.[1]),
+      avgHR: avgHRMatch ? Math.round(Number(avgHRMatch[1])) : undefined,
+      avgPower: avgPowerMatch ? Math.round(Number(avgPowerMatch[1])) : undefined,
+    };
+  };
 
-//cleans both the uploader and the display
-const resetComponent = () => {
-  if (ttlURL) URL.revokeObjectURL(ttlURL);
-  setBusy(false);
-  onBusyChange?.(false);//tell App we r no longer busy (so display stops showing "Converting…")
-  setFile(null);
-  setFileName("");
-  if (fileInputRef.current) fileInputRef.current.value = ""; 
-  setTtlURL("");
-  setTtlName("");
-  setFileUploaded(false);
-  setTtlText("");  
-}
-const handleUploadFile = async () => {
+  // Build ~27 sample markers with optional metadata for popups
+  const buildSamples = (points, ttlText) => {
+    if (!points?.length) return [];
 
-  console.log("File is being uploaded")
+    const target = 27;
+    const step = Math.max(1, Math.floor(points.length / target));
 
-  //CHECK - use the busy variable to create a loading icon for the user to see that the file is being converted
-  //CHECK - create a reset button to reset the whole thing
-  if (!file){
-    console.log("f is empty - so file upload failed");
-    return;
-  }
-  setBusy(true);
-  onBusyChange?.(true); //if onBusyChange exists call it
+    const timeRe = /fit:timestamp\s+"([^"]+)"(?:\^\^xsd:dateTime)?/gi;
+    const elevRe = new RegExp(String.raw`fit:altitude\s+"${numLiteral}"${optType("decimal|float")}`, "gi");
+    const hrRe = new RegExp(String.raw`fit:heartRate\s+"${numLiteral}"${optType("integer|decimal|float")}`, "gi");
+    const pwrRe = new RegExp(String.raw`fit:powerOutput\s+"${numLiteral}"${optType("integer|decimal|float")}`, "gi");
 
+    const times = [...ttlText.matchAll(timeRe)].map((m) => m[1]);
+    const elevs = [...ttlText.matchAll(elevRe)].map((m) => parseFloat(m[1]));
+    const hrs = [...ttlText.matchAll(hrRe)].map((m) => parseFloat(m[1]));
+    const powers = [...ttlText.matchAll(pwrRe)].map((m) => parseFloat(m[1]));
 
-  try {
-    const formData = new FormData();
-    formData.append("file", file); // must match upload.single("file")
+    const list = [];
+    for (let idx = 0; idx < points.length; idx += step) {
+      const [lat, lon] = points[idx];
+      list.push({
+        idx,
+        lat,
+        lon,
+        time: times[idx],
+        elev: elevs[idx],
+        hr: Number.isFinite(hrs[idx]) ? Math.round(hrs[idx]) : undefined,
+        power: Number.isFinite(powers[idx]) ? Math.round(powers[idx]) : undefined,
+      });
+    }
+    return list;
+  };
 
-    console.log("before res from backend");
-    const res = await fetch("http://localhost:3001/convert", { // <-- 3001
-      method: "POST",
-      body: formData,
-    });
-    console.log("After res from backend");
-    if (!res.ok) throw new Error(await res.text());
-
-    
-    const ttlText = await res.text(); //get Turtle text for display
-
-
-    const blob = new Blob([ttlText], { type: "text/turtle;charset=utf-8" });//download link
-    const url = URL.createObjectURL(blob);
-    setTtlURL(url);
-
-
-    //const blob = await res.blob();
-    //const url = URL.createObjectURL(blob);
-
-    const dotIndex = fileName.lastIndexOf(".");
-    const ttlFileName = fileName.substring(0,dotIndex) + ".ttl";
-    const text = await blob.text();
-
-    setTtlText(text);
-    setTtlURL(url);
-    setTtlName(ttlFileName);
-    setFileUploaded(true);
-    
-  
-
-
-
-    //a.click(); uncomment this if u want the file to be downloaded automatically
-   
-    onConverted?.(ttlText); //send text upward so the bottom box can show it
-
-    setFileUploaded(true);
-
-  } catch (err) {
-    console.error(err);
-    onConverted?.("");//clears the turtle display box
-    setFileUploaded(false);//resets the uploader to say that the file didnt upload successfully
-  } finally {
+  // ---------- UI handlers ----------
+  const resetAll = () => {
     setBusy(false);
-    onBusyChange?.(false);//hides the “Converting…” in the box
-  }
-};
+    onBusyChange?.(false);
+    setFile(null);
+    setFileName("");
+    setFileUploaded(false);
+    setTtlURL("");
+    setTtlName("");
+    onConverted?.("");
+    onMapData?.({ gps: [], samples: [], stats: {} });
+  };
 
-  const LeftSide = (
-    <div className="left-side">
-      <button className="upload-btn" onClick={handleSelectFile}>Select File</button>
-      {fileName && <span className="file-name">{fileName}</span>}
-    </div>
-  );
+  const openPicker = useCallback(() => {
+    if (!inputRef.current) return;
+    inputRef.current.value = "";
+    inputRef.current.click();
+  }, []);
 
-  
+  const autoUpload = async (pickedFile) => {
+    if (!pickedFile) return;
+    const ok = /\.tcx$/i.test(pickedFile.name) || /\.fit$/i.test(pickedFile.name);
+    if (!ok) {
+      alert("Please choose a .tcx");
+      return;
+    }
 
+    setFile(pickedFile);
+    setFileName(pickedFile.name);
+    setBusy(true);
+    onBusyChange?.(true);
+    setFileUploaded(false);
+    setTtlURL("");
+    setTtlName("");
+    onConverted?.("");
+    onMapData?.({ gps: [], samples: [], stats: {} });
 
+    try {
+      const formData = new FormData();
+      formData.append("file", pickedFile);
 
+      const res = await fetch(`${API}/convert`, { method: "POST", body: formData });
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        throw new Error(text || `HTTP ${res.status}`);
+      }
 
+      const ttlText = await res.text();
 
+      // TTL download link
+      const blob = new Blob([ttlText], { type: "text/turtle;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const base = pickedFile.name.replace(/\.[^.]+$/, "");
+      const name = `${base}.ttl`;
+      setTtlURL(url);
+      setTtlName(name);
+      onConverted?.(ttlText);
+      onTurtleReady?.({ ttlBlobUrl: url, ttlName: name });
+
+      // Map data
+      const gps = extractGpsFromTTL(ttlText);
+      const samples = buildSamples(gps, ttlText);
+      const stats = { ...extractStatsFromTTL(ttlText), count: gps.length };
+
+      onMapData?.({ gps, samples, stats });
+      setFileUploaded(true);
+    } catch (err) {
+      console.error("Upload/convert failed:", err);
+      alert(
+        "Conversion failed.\n\n" +
+          "Common causes:\n" +
+          "• Backend not running or wrong port\n" +
+          "• CORS not enabled on the backend\n\n" +
+          `Tried: ${API}/convert\n\n` +
+          `Error: ${err.message}`
+      );
+      setFile(null);
+      setFileName("");
+    } finally {
+      setBusy(false);
+      onBusyChange?.(false);
+    }
+  };
+
+  const handleFileChange = (e) => {
+    const f = e.target.files && e.target.files[0];
+    autoUpload(f);
+  };
 
   return (
-    <div className = "upload-box">
-        
-        <div className="upload-header">
-           <img className="upload-icon" src={uploadIcon} alt="Upload" />
-           <h3 className="upload-title">Upload Fitness File</h3>
-        </div>
+    <section>
+      <div className="upload-header">
+        <img className="upload-icon" src={uploadIcon} alt="" />
+        <h3 className="upload-title">Upload Fitness File</h3>
+      </div>
 
-        <div className = "innerUpload-box">
-            
-            {
+      <div className="upload-card">
+        <div
+          className={`dropzone ${file ? "has-file" : ""}`}
+          onClick={(e) => {
+            if (!(e.target instanceof HTMLButtonElement)) openPicker();
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const f = e.dataTransfer.files && e.dataTransfer.files[0];
+            autoUpload(f);
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        >
+          <img className="cloud" src={cloudUpload} alt="" />
 
-              fileUploaded?
-              (file?
-                (
-                  <p className="upload-text">TTL file ready for download. Click "Done" to process a new file</p>
+          {!file && (
+            <>
+              <div className="upload-text">Drag & drop or click to browse</div>
+              <button
+                type="button"
+                className="upload-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openPicker();
+                }}
+              >
+                Select file
+              </button>
+            </>
+          )}
 
-                )
-                :
-                (
-                  null
-                )
-              )
-              
-              :(file?
-                (
-                  <>
-                  <img className="cloud-icon" src={cloudUpload} alt="Upload file icon???idek"/>
-                  <p className="upload-text">TCX file selected. Please upload the file or select a new file to upload</p>
-                  </>
-                )
-                :
-                (
-                  <>
-                  <img className="cloud-icon" src={cloudUpload} alt="i dont know what this is"/>
-                  <p className="upload-text">Select your TCX file here</p>
-                  </>
-                )
-
-              )
-            }
-
-              
-            
-            <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-                accept=".tcx"
-                className="hidden-input"
-            />
-
-            <div className="button-row">
-            {file ? (
-              busy ? (
-                <>
-                  {LeftSide}
-                  <div className="loading" role="status" aria-live="polite">
-                    <span className="spinner" aria-hidden="true" />
-                  </div>
-                </>
-              ) : !fileUploaded ? (
-                <>
-                  {LeftSide}
-                  <button
-                    className="upload-confirm-btn"
-                    onClick={handleUploadFile}
-                  >
-                    Upload file
-                  </button>
-                </>
-              ) : (
-                <button
-                  className="newFileSelection-btn"
-                  onClick={resetComponent}
-                >
-                  Done
-                </button>
-              )
-            ) : (
-              <div className="left-side">
-                <button className="upload-btn" onClick={handleSelectFile}>
-                  Select File
-                </button>
+          {file && !fileUploaded && (
+            <>
+              <div className="file-name">
+                {fileName} {busy && <span className="loading"><span className="spinner" /> Converting…</span>}
               </div>
-            )}
-            </div>
+              {!busy && (
+                <button
+                  type="button"
+                  className="newFileSelection-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    resetAll();
+                    openPicker();
+                  }}
+                >
+                  Choose another file
+                </button>
+              )}
+            </>
+          )}
+
+          {file && fileUploaded && (
+            <button
+              type="button"
+              className="newFileSelection-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                resetAll();
+                openPicker();
+              }}
+            >
+              Done
+            </button>
+          )}
+
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".tcx"
+            style={{ display: "none" }}
+            onChange={handleFileChange}
+            onInput={handleFileChange}
+          />
         </div>
 
-        <div className="supported">
-            <div className="supported-title">Supported Formats</div>
-            <div className="badge-row">
-                <span className="badge badge-fit">.TCX</span>
-            </div>
+        <div className="help-row">
+          <div className="formats">
+            Supported formats <strong>.TCX</strong>
+          </div>
+          {ttlURL && fileUploaded && (
+            <a className="ttlDownload-a" href={ttlURL} download={ttlName}>
+              Download Turtle file ({ttlName})
+            </a>
+          )}
         </div>
-
-        
-        {ttlName &&(
-        <div className = "download-footer">
-            <a href = {ttlURL} download={ttlName} className="ttlDownload-a">Download Turtle file ("{ttlName}")</a>
-        </div>
-        )}
-
-
-    </div>
-
+      </div>
+    </section>
   );
 };
-
-/*
-
--when the use selects a file, the user should see which file was selected
--the buttin then changes to upload file if file format is corrcet or displays some error message if incorrect format
- 
-
-
-*/
 
 export default FileUpload;
