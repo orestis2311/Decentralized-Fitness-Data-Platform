@@ -48,6 +48,7 @@
   margin-top: 2px;
 }
 
+.kpi-green {background: #2c9a50;}
 .kpi-blue { background: #1f5eff; }
 .kpi-red { background: #e43e5e; }
 .kpi-yellow { background: #f6c445; color: #222; }
