@@ -2,8 +2,6 @@
 
 // convert.js (module)
 
-
-
 const xml2js = require("xml2js");
 const $rdf = require("rdflib");
 
@@ -13,10 +11,6 @@ const FOAF = $rdf.Namespace("http://xmlns.com/foaf/0.1/");
 const XSD  = $rdf.Namespace("http://www.w3.org/2001/XMLSchema#");
 
 const litInt     = (n) => $rdf.literal(String(n), undefined, XSD("integer"));
-const litFloat   = (n) => $rdf.literal(String(n), undefined, XSD("float"));
-const litDecimal = (n) => $rdf.literal(String(n), undefined, XSD("decimal"));
-const litDT      = (iso)=> $rdf.literal(String(iso), undefined, XSD("dateTime"));
-const litDur     = (s) => $rdf.literal(String(s), undefined, XSD("duration"));
 
 let acNo ;
 let lapNo ;
@@ -367,16 +361,19 @@ function extractTotalPowerOutput(activity) {
     return;
   }
 
-  let totalEnergy = 0; // sum(power[i] * deltaT_i)
+  let totalPowerOutput = 0; // sum(power[i] * deltaT_i)
   let prevT = times[0];
 
   // Start at i=1 to compute delta against previous
   for (let i = 1; i < n; i++) {
+    const p  = powerOutputs[i];
+    totalPowerOutput +=p;
+
+    /*
     const curT = times[i];
 
     const t1 = Date.parse(prevT);
     const t2 = Date.parse(curT);
-    const p  = powerOutputs[i];
 
     //Skip invalid values
     if (!Number.isFinite(t1) || !Number.isFinite(t2) || !Number.isFinite(p)) {
@@ -389,9 +386,10 @@ function extractTotalPowerOutput(activity) {
     totalEnergy += p * deltaT;
 
     prevT = curT;
+    */
   }
 
-  const totalPowerOutput = totalEnergy;
+  totalPowerOutput = totalPowerOutput/n;
 
   const subject = FIT("ac" + acNo);
   const predicate = FIT("totalPowerOutput");
