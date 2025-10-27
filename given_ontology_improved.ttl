@@ -1,0 +1,216 @@
+@prefix fit: <http://example.org/fitness#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+@prefix qudt: <http://qudt.org/schema/qudt/> . #for measurement
+@prefix unit: <http://qudt.org/vocab/unit/> . #for units
+@prefix geo: <http://www.w3.org/2003/01/geo/wgs84_pos#> . #defines geo:lat, geo:long, geo:alt (latitude, longitude, altitude)
+
+
+fit:Activity a owl:Class .
+fit:Running a owl:Class ; rdfs:subClassOf fit:Activity .
+fit:Cycling a owl:Class ; rdfs:subClassOf fit:Activity .
+fit:Swimming a owl:Class ; rdfs:subClassOf fit:Activity .
+fit:Trackpoint a owl:Class .
+fit:SensorData a owl:Class .
+fit:Device a owl:Class .
+
+
+#Added QuantityValue class for measurements with units using QUDT
+fit:QuantityValue a owl:Class ;
+    rdfs:subClassOf qudt:QuantityValue .
+
+#Added Lap class 
+fit:Lap a owl:Class .
+
+
+
+#Added hasLap property to connect activities to laps
+fit:hasLap a owl:ObjectProperty ;
+    rdfs:domain fit:Activity ;
+    rdfs:range fit:Lap .
+
+
+#Laps can have trackpoints
+fit:lapHasTrackpoint a owl:ObjectProperty ;
+    rdfs:domain fit:Lap ;
+    rdfs:range fit:Trackpoint .
+
+
+
+fit:hasTrackpoint a owl:ObjectProperty ;
+    rdfs:domain fit:Activity ;
+    rdfs:range fit:Trackpoint .
+
+fit:performedBy a owl:ObjectProperty ;
+    rdfs:domain fit:Activity ;
+    rdfs:range foaf:Person .
+
+fit:recordedBy a owl:ObjectProperty ;
+    rdfs:domain fit:Trackpoint ;
+    rdfs:range fit:Device .
+
+fit:hasSensorData a owl:ObjectProperty ;
+    rdfs:domain fit:Trackpoint ;
+    rdfs:range fit:SensorData .
+
+
+#Properties for connecting measurements to values with units (using QUDT)
+fit:hasDistanceValue a owl:ObjectProperty ; #Links to a distance measurement with unit
+    rdfs:range fit:QuantityValue .
+
+fit:hasHeartRateValue a owl:ObjectProperty ; #Links to a heart rate measurement with unit
+    rdfs:range fit:QuantityValue .
+
+fit:hasPowerValue a owl:ObjectProperty ;
+    rdfs:range fit:QuantityValue .
+
+fit:hasSpeedValue a owl:ObjectProperty ;
+    rdfs:range fit:QuantityValue .
+
+
+
+
+### Data Properties ###
+
+fit:timestamp a owl:DatatypeProperty ;
+    rdfs:domain fit:Trackpoint ;
+    rdfs:range xsd:dateTime .
+
+
+# WGS84 vocabulary for geographic coordinates
+# geo:lat and geo:long are already defined in the vocabulary
+# They should be used directly on Trackpoint and SensorData instead of custom fit:latitude and fit:longitude
+#fit:latitude a owl:DatatypeProperty ;
+#    rdfs:domain fit:SensorData ;
+#    rdfs:range xsd:decimal .
+
+#fit:longitude a owl:DatatypeProperty ;
+#    rdfs:domain fit:SensorData ;
+#    rdfs:range xsd:decimal .
+
+
+fit:heartRate a owl:DatatypeProperty ;
+    rdfs:domain fit:SensorData ;
+    rdfs:range xsd:integer .
+
+fit:powerOutput a owl:DatatypeProperty ;
+    rdfs:domain fit:SensorData ;
+    rdfs:range xsd:float .
+
+fit:averageHeartRate a owl:DatatypeProperty ;
+    rdfs:domain fit:Activity ;
+    rdfs:range xsd:decimal .
+
+fit:maxHeartRate a owl:DatatypeProperty ;
+    rdfs:domain fit:Activity ;
+    rdfs:range xsd:integer .
+
+fit:duration a owl:DatatypeProperty ;
+    rdfs:domain fit:Activity ;
+    rdfs:range xsd:duration .
+
+fit:totalDistance a owl:DatatypeProperty ;
+    rdfs:domain fit:Activity ;
+    rdfs:range xsd:float .
+
+fit:totalPowerOutput a owl:DatatypeProperty ;
+    rdfs:domain fit:Activity ;
+    rdfs:range xsd:float .
+
+
+
+#Added properties for Lap class
+fit:lapStartTime a owl:DatatypeProperty ;
+    rdfs:domain fit:Lap ;
+    rdfs:range xsd:dateTime .
+
+fit:lapTotalTimeSeconds a owl:DatatypeProperty ;
+    rdfs:domain fit:Lap ;
+    rdfs:range xsd:float .
+
+fit:lapCalories a owl:DatatypeProperty ;
+    rdfs:domain fit:Lap ;
+    rdfs:range xsd:integer .
+
+fit:lapIntensity a owl:DatatypeProperty ;
+    rdfs:domain fit:Lap ;
+    rdfs:range xsd:string .
+
+fit:lapTriggerMethod a owl:DatatypeProperty ;
+    rdfs:domain fit:Lap ;
+    rdfs:range xsd:string .
+
+fit:maximumSpeed a owl:DatatypeProperty ;
+    rdfs:domain fit:Lap ;
+    rdfs:range xsd:float .
+
+fit:avgSpeed a owl:DatatypeProperty ; #averageSpeed
+    rdfs:domain fit:Lap ;
+    rdfs:range xsd:float .
+
+fit:avgRunCadence a owl:DatatypeProperty ; #AvgRunCadence
+    rdfs:domain fit:Lap ;
+    rdfs:range xsd:float .   
+
+fit:maxRunCadence a owl:DatatypeProperty ; #MaxRunCadence
+    rdfs:domain fit:Lap ;
+    rdfs:range xsd:float .   
+
+fit:averagePower a owl:DatatypeProperty ; #avgWatts
+    rdfs:domain fit:Lap ;
+    rdfs:range xsd:float .
+
+fit:maxPower a owl:DatatypeProperty ; #maxWats
+    rdfs:domain fit:Lap ;
+    rdfs:range xsd:float .
+
+
+
+
+fit:speed a owl:DatatypeProperty ;
+    rdfs:domain fit:SensorData ;
+    rdfs:range xsd:float .
+
+fit:cadence a owl:DatatypeProperty ;
+    rdfs:domain fit:SensorData ;
+    rdfs:range xsd:integer .
+
+
+
+
+# Device properties
+fit:deviceName a owl:DatatypeProperty ;
+    rdfs:domain fit:Device ;
+    rdfs:range xsd:string .
+
+fit:deviceUnitId a owl:DatatypeProperty ;
+    rdfs:domain fit:Device ;
+    rdfs:range xsd:string .
+
+fit:deviceProductId a owl:DatatypeProperty ;
+    rdfs:domain fit:Device ;
+    rdfs:range xsd:integer .
+
+
+# version properties 
+fit:deviceVersionMajor a owl:DatatypeProperty ;
+    rdfs:domain fit:Device ;
+    rdfs:range xsd:integer .
+
+fit:deviceVersionMinor a owl:DatatypeProperty ;
+    rdfs:domain fit:Device ;
+    rdfs:range xsd:integer .
+
+fit:deviceBuildMajor a owl:DatatypeProperty ;
+    rdfs:domain fit:Device ;
+    rdfs:range xsd:integer .
+
+fit:deviceBuildMinor a owl:DatatypeProperty ;
+    rdfs:domain fit:Device ;
+    rdfs:range xsd:integer .
+
+
+
