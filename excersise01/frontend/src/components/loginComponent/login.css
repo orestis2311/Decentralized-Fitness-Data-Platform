@@ -1,0 +1,30 @@
+/* src/LoginBox.css */
+
+.login-container {
+  width: 260px;
+  padding: 20px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.1);
+  margin: 60px auto;
+  text-align: center;
+}
+
+.login-Text {
+  font-size: 18px;
+  margin-bottom: 20px;
+}
+
+login-btn{
+  padding: 10px 20px;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.login-button:hover {
+  background: #2563eb;
+}

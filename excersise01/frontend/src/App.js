@@ -18,6 +18,7 @@ export default function App() {
   const [stats, setStats] = useState({});
 
   return (
+    /*
     <div className="app-shell">
       <div className="top-grid">
         <div className="left">
@@ -62,5 +63,7 @@ export default function App() {
         />
       </div>
     </div>
+    */
   );
+  
 }
