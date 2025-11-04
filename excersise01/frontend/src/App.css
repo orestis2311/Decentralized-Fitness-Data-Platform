@@ -12,6 +12,54 @@
   margin-bottom: 20px;
 }
 
+/* src/LoginBox.css */
+
+.failedLogin-container {
+  width: 260px;
+  padding: 20px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.1);
+  margin: 60px auto;
+  text-align: center;
+}
+
+.failedLogin-Text {
+  font-size: 18px;
+  margin-bottom: 20px;
+}
+
+.failedLogin-btn{
+  padding: 10px 20px;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.login-button:hover {
+  background: #1452d7;
+}
+
+.logout-btn {
+  position:absolute ;      /* stays in the same spot even when scrolling */
+  top: 15px;            /* distance from top */
+  right: 20px;          /* distance from right */
+
+  padding: 10px 20px;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.logout-btn:hover {
+  background: #1d58da;
+}
 
 /*.bottom-row { }*/
 
