@@ -2,8 +2,9 @@ import React, { useRef, useState, useCallback } from "react";
 import uploadIcon from "../../assets/uploadIcon.png";
 import cloudUpload from "../../assets/cloudUpload.png";
 import "./fileUpload.css";
+import PodStorage from "../../services/PodStorage";
 
-const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData }) => {
+const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPodError, podUrl, webId, solidFetch }) => {
   const inputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [fileName, setFileName] = useState("");
@@ -11,6 +12,8 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData }) => 
   const [fileUploaded, setFileUploaded] = useState(false);
   const [ttlURL, setTtlURL] = useState("");
   const [ttlName, setTtlName] = useState("");
+  const [uploadingToPod, setUploadingToPod] = useState(false);
+  const [podUploadStatus, setPodUploadStatus] = useState(null);
 
   const API = (process.env.REACT_APP_API_URL || "http://localhost:3001").replace(/\/+$/, "");
 
@@ -95,6 +98,112 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData }) => 
     };
   };
 
+
+  const extractActivityMetadata = (ttlText, filename) => {
+    // Extract activity type (e.g., Running, Cycling)
+    const typeMatch = /fit:ac\d+\s+a\s+fit:(\w+)/i.exec(ttlText);
+    const activityType = typeMatch ? typeMatch[1] : 'Activity';
+
+    // Extract duration (raw ISO 8601 format)
+    const durMatch = /fit:duration\s+"(PT[^"]+)"(?:\^\^xsd:duration)?/i.exec(ttlText);
+    const duration = durMatch ? durMatch[1] : null;
+
+    // Extract average heart rate
+    const avgHRMatch = new RegExp(
+      String.raw`fit:averageHeartRate\s+"${numLiteral}"${optType("decimal|float|integer")}`,
+      "i"
+    ).exec(ttlText);
+    const averageHeartRate = avgHRMatch ? parseFloat(avgHRMatch[1]) : null;
+
+    // Extract max heart rate
+    const maxHRMatch = new RegExp(
+      String.raw`fit:maxHeartRate\s+"${numLiteral}"${optType("integer")}`,
+      "i"
+    ).exec(ttlText);
+    const maxHeartRate = maxHRMatch ? parseInt(maxHRMatch[1]) : null;
+
+    // Extract total distance
+    const distMatch = new RegExp(
+      String.raw`fit:totalDistance\s+"${numLiteral}"${optType("float|decimal")}`,
+      "i"
+    ).exec(ttlText);
+    const totalDistance = distMatch ? parseFloat(distMatch[1]) : null;
+
+    // Extract total power output
+    const powerMatch = new RegExp(
+      String.raw`fit:totalPowerOutput\s+"${numLiteral}"${optType("float|decimal")}`,
+      "i"
+    ).exec(ttlText);
+    const totalPowerOutput = powerMatch ? parseFloat(powerMatch[1]) : null;
+
+    // Extract timestamp (first trackpoint time or use current time)
+    const timeMatch = /fit:timestamp\s+"([^"]+)"(?:\^\^xsd:dateTime)?/i.exec(ttlText);
+    const timestamp = timeMatch ? timeMatch[1] : new Date().toISOString();
+
+    // Generate a title
+    const title = `${activityType} - ${new Date(timestamp).toLocaleDateString()}`;
+
+    return {
+      type: activityType,
+      title,
+      timestamp,
+      duration,
+      averageHeartRate,
+      maxHeartRate,
+      totalDistance,
+      totalPowerOutput
+    };
+  };
+
+
+  const uploadToPod = async (ttlText, filename) => {
+    if (!podUrl || !webId || !solidFetch) {
+      console.log('Pod authentication not available, skipping upload');
+      return;
+    }
+
+    setUploadingToPod(true);
+    setPodUploadStatus('Uploading to Pod...');
+
+    try {
+      const metadata = extractActivityMetadata(ttlText, filename);
+
+      const result = await PodStorage.uploadActivity(
+        podUrl,
+        webId,
+        ttlText,
+        metadata,
+        solidFetch
+      );
+
+      setPodUploadStatus(`✓ Uploaded to Pod: ${result.filename}`);
+      console.log('Successfully uploaded to Pod:', result);
+
+      // Notify parent to refresh activity list
+      if (onTurtleReady) {
+        onTurtleReady({
+          ttlBlobUrl: ttlURL,
+          ttlName: ttlName,
+          podUploaded: true,
+          podUrl: result.url
+        });
+      }
+    } catch (error) {
+      console.error('Error uploading to Pod:', error);
+      const errorMessage = error.message || 'Unknown error';
+      setPodUploadStatus(`✗ Pod upload failed: ${errorMessage}`);
+
+      // Notify parent component of the error
+      if (onPodError) {
+        onPodError(errorMessage);
+      }
+    } finally {
+      setUploadingToPod(false);
+    }
+  };
+
+
+
   // Build ~27 sample markers with optional metadata for popups
   const buildSamples = (points, ttlText) => {
     if (!points?.length) return [];
@@ -137,6 +246,8 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData }) => 
     setFileUploaded(false);
     setTtlURL("");
     setTtlName("");
+    setUploadingToPod(false);
+    setPodUploadStatus(null);
     onConverted?.("");
     onMapData?.({ gps: [], samples: [], stats: {} });
   };
@@ -194,6 +305,12 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData }) => 
 
       onMapData?.({ gps, samples, stats });
       setFileUploaded(true);
+
+      // Auto-upload to Pod if authenticated
+      if (podUrl && webId && solidFetch) {
+        await uploadToPod(ttlText, name);
+      }
+      
     } catch (err) {
       console.error("Upload/convert failed:", err);
       alert(
@@ -262,7 +379,11 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData }) => 
           {file && !fileUploaded && (
             <>
               <div className="file-name">
-                {fileName} {busy && <span className="loading"><span className="spinner" /> Converting…</span>}
+                {busy ? ( <span className="loading"> <span className="spinner" /> Uploading...</span>) : (
+                  <>
+                    {fileName}
+                  </>
+                )}
               </div>
               {!busy && (
                 <button
@@ -281,17 +402,22 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData }) => 
           )}
 
           {file && fileUploaded && (
-            <button
-              type="button"
-              className="newFileSelection-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                resetAll();
-                openPicker();
-              }}
-            >
-              Done
-            </button>
+            <>
+              <div className="uploaded-message">
+                Uploaded: {fileName}
+              </div>
+              <button
+                type="button"
+                className="newFileSelection-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  resetAll();
+                  openPicker();
+                }}
+              >
+                Done
+              </button>
+            </>
           )}
 
           <input
@@ -314,6 +440,16 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData }) => 
             </a>
           )}
         </div>
+
+        {/* Pod Upload Status */}
+        {(uploadingToPod || podUploadStatus) && (
+          <div className={`pod-status ${uploadingToPod ? 'uploading' : ''}`}>
+            {uploadingToPod && <span className="spinner small" />}
+            <span className="status-text">{podUploadStatus || 'Uploading to Pod...'}</span>
+          </div>
+        )}
+
+
       </div>
     </section>
   );

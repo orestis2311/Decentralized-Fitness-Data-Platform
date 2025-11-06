@@ -100,3 +100,11 @@
     transform: rotate(360deg);
   }
 }
+
+/* Uploaded message */
+.uploaded-message {
+  font-size: 14px;
+  color: #059669;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
