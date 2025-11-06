@@ -6,6 +6,7 @@ import TtlSummary from "./components/TtlSummaryComponent/TtlSummary";
 import TurtleDisplay from "./components/TurtleDisplay/TurtleDisplay";
 import MapView from "./components/MapView/MapView";
 import Login from "./components/loginComponent/login";
+import { logout } from "@inrupt/solid-client-authn-browser";
 //import Login from "./components/loginComponent/Login";
 import {
   handleIncomingRedirect,
@@ -75,11 +76,14 @@ export default function App() {
 
   },[])
 
-  async function handleLogout(){
+  async function handleLogout() {
+  await getDefaultSession().logout(); // local sign-out only
+  resetVariables();                   // sets 000 
+  // remove any auth query params so the app doesn't try to rehandle an old redirect
+  window.history.replaceState({}, document.title, "/");
+}
 
-    getDefaultSession().logout();
-    resetVariables();
-  }
+
 
   function resetVariables(){
     setLogInStatus("000");
