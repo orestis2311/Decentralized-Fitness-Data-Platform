@@ -11,8 +11,9 @@ import { logout } from "@inrupt/solid-client-authn-browser";
 //import Login from "./components/loginComponent/Login";
 import {
   handleIncomingRedirect,
-  getDefaultSession
+  getDefaultSession,
 } from "@inrupt/solid-client-authn-browser";
+
 
 
 export default function App() {
@@ -107,74 +108,95 @@ export default function App() {
     handleRedirectAfterLogin();
   },[])
 
-  async function handleLogout() {
-    try {
-      console.log("Logging out...");
+  // async function handleLogout() {
+  //   try {
+  //     console.log("Logging out...");
 
-      // Logout from Solid session
-      await getDefaultSession().logout();
+  //     // Logout from Solid session
+  //     await getDefaultSession().logout();
 
-      // Clear all Solid-related data from localStorage
-      console.log("Clearing localStorage...");
-      const keysToRemove = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && (
-          key.startsWith('solidClientAuthenticationUser') ||
-          key.startsWith('solid') ||
-          key.includes('oidc') ||
-          key.includes('session')
-        )) {
-          keysToRemove.push(key);
-        }
-      }
-      keysToRemove.forEach(key => {
-        console.log("Removing localStorage key:", key);
-        localStorage.removeItem(key);
-      });
+  //     // Clear all Solid-related data from localStorage
+  //     console.log("Clearing localStorage...");
+  //     const keysToRemove = [];
+  //     for (let i = 0; i < localStorage.length; i++) {
+  //       const key = localStorage.key(i);
+  //       if (key && (
+  //         key.startsWith('solidClientAuthenticationUser') ||
+  //         key.startsWith('solid') ||
+  //         key.includes('oidc') ||
+  //         key.includes('session')
+  //       )) {
+  //         keysToRemove.push(key);
+  //       }
+  //     }
+  //     keysToRemove.forEach(key => {
+  //       console.log("Removing localStorage key:", key);
+  //       localStorage.removeItem(key);
+  //     });
 
-      // Clear ALL sessionStorage
-      console.log("Clearing sessionStorage...");
-      sessionStorage.clear();
+  //     // Clear ALL sessionStorage
+  //     console.log("Clearing sessionStorage...");
+  //     sessionStorage.clear();
 
-      // Clear ALL cookies (including Pod provider cookies)
-      console.log("Clearing all cookies...");
-      const cookies = document.cookie.split(";");
-      for (let i = 0; i < cookies.length; i++) {
-        const cookie = cookies[i];
-        const eqPos = cookie.indexOf("=");
-        const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
-        // Clear for multiple domains and paths
-        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/";
-        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=" + window.location.hostname;
-        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=." + window.location.hostname;
-        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=.datapod.igrant.io";
-        console.log("Cleared cookie:", name);
-      }
+  //     // Clear ALL cookies (including Pod provider cookies)
+  //     console.log("Clearing all cookies...");
+  //     const cookies = document.cookie.split(";");
+  //     for (let i = 0; i < cookies.length; i++) {
+  //       const cookie = cookies[i];
+  //       const eqPos = cookie.indexOf("=");
+  //       const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+  //       // Clear for multiple domains and paths
+  //       document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/";
+  //       document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=" + window.location.hostname;
+  //       document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=." + window.location.hostname;
+  //       document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=.datapod.igrant.io";
+  //       console.log("Cleared cookie:", name);
+  //     }
 
-      // Reset state variables
-      resetVariables();
+  //     // Reset state variables
+  //     resetVariables();
 
-      // Clear URL params
-      window.history.replaceState({}, document.title, "/");
+  //     // Clear URL params
+  //     window.history.replaceState({}, document.title, "/");
 
-      console.log("Logout complete - page will reload to ensure clean state");
+  //     console.log("Logout complete - page will reload to ensure clean state");
 
-      // Force page reload after a short delay to ensure everything is cleared
-      setTimeout(() => {
-        window.location.reload();
-      }, 500);
+  //     // Force page reload after a short delay to ensure everything is cleared
+  //     setTimeout(() => {
+  //       window.location.reload();
+  //     }, 500);
 
-    } catch (error) {
-      console.error("Logout error:", error);
-      // Even if logout fails, clear local state and reload
-      resetVariables();
-      window.history.replaceState({}, document.title, "/");
-      setTimeout(() => {
-        window.location.reload();
-      }, 500);
-    }
+  //   } catch (error) {
+  //     console.error("Logout error:", error);
+  //     // Even if logout fails, clear local state and reload
+  //     resetVariables();
+  //     window.history.replaceState({}, document.title, "/");
+  //     setTimeout(() => {
+  //       window.location.reload();
+  //     }, 500);
+  //   }
+  // }
+
+
+  
+
+async function handleLogout() {
+  try {
+    console.log("Logging out from Solid...");
+
+    await logout();
+    // Clear only apps Solid-related state
+    resetVariables();
+    //remove auth params from URL so refresh is clean
+    window.history.replaceState({}, document.title, window.location.pathname);
+
+    console.log("Logout complete .");
+  } catch (error) {
+    console.error("Logout error:", error);
+
+    resetVariables();
   }
+}
 
 
 
