@@ -6,6 +6,7 @@ import TtlSummary from "./components/TtlSummaryComponent/TtlSummary";
 import TurtleDisplay from "./components/TurtleDisplay/TurtleDisplay";
 import MapView from "./components/MapView/MapView";
 import Login from "./components/loginComponent/login";
+import PodStorage from "./services/PodStorage";
 import { logout } from "@inrupt/solid-client-authn-browser";
 //import Login from "./components/loginComponent/Login";
 import {
@@ -43,6 +44,11 @@ export default function App() {
 
   const [isBusyLoggingIn, setIsBusyLoggingIn] = useState(false);
 
+  // Solid Pod state
+  const [podUrl, setPodUrl] = useState(null);
+  const [webId, setWebId] = useState(null);
+  const [solidFetch, setSolidFetch] = useState(null);
+
 
 
   function deleteLocalStorage(){
@@ -55,38 +61,128 @@ export default function App() {
   useEffect(() =>{
     //step 2
     async function handleRedirectAfterLogin() {
+      console.log("Checking for incoming redirect...");
+      console.log("Current URL:", window.location.href);
 
-    console.log(logInStatus);
+      // Check if we're actually handling a redirect (URL has OAuth parameters)
+      const urlParams = new URLSearchParams(window.location.search);
+      const hasAuthParams = urlParams.has('code') || urlParams.has('state') || urlParams.has('iss');
+
+      console.log("Has auth params:", hasAuthParams);
+
       await handleIncomingRedirect();
-        const session = getDefaultSession();
-        if (session.info.isLoggedIn) {
-            
-            //status = user tried logging in and succeeded
-            setLogInStatus("110");
+      const session = getDefaultSession();
+
+      console.log("Session info after handleIncomingRedirect:");
+      console.log("  - isLoggedIn:", session.info.isLoggedIn);
+      console.log("  - webId:", session.info.webId);
+
+      if (session.info.isLoggedIn) {
+        console.log("User is logged in with WebID:", session.info.webId);
+
+        // Set Solid session details
+        setWebId(session.info.webId);
+        setSolidFetch(() => session.fetch);
+
+        // Get Pod URL
+        try {
+          const url = await PodStorage.getPodUrl(session.info.webId, session.fetch);
+          setPodUrl(url);
+          console.log("Pod URL:", url);
+        } catch (error) {
+          console.error("Error getting Pod URL:", error);
         }
-        else{
-            setLogInStatus("101");
 
-
-        }
-
+        //status = user tried logging in and succeeded
+        setLogInStatus("110");
+      } else if (hasAuthParams) {
+        // Only set failed status if we were actually trying to handle a redirect
+        console.log("Login redirect failed");
+        setLogInStatus("101");
+      } else {
+        console.log("No active session, no auth params - showing login screen");
+      }
+      // else: No auth params, user just loaded the page - keep status at "000"
     }
     handleRedirectAfterLogin();
-    console.log(logInStatus);
-
   },[])
 
   async function handleLogout() {
-  await getDefaultSession().logout(); // local sign-out only
-  resetVariables();                   // sets 000 
-  // remove any auth query params so the app doesn't try to rehandle an old redirect
-  window.history.replaceState({}, document.title, "/");
-}
+    try {
+      console.log("Logging out...");
+
+      // Logout from Solid session
+      await getDefaultSession().logout();
+
+      // Clear all Solid-related data from localStorage
+      console.log("Clearing localStorage...");
+      const keysToRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && (
+          key.startsWith('solidClientAuthenticationUser') ||
+          key.startsWith('solid') ||
+          key.includes('oidc') ||
+          key.includes('session')
+        )) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach(key => {
+        console.log("Removing localStorage key:", key);
+        localStorage.removeItem(key);
+      });
+
+      // Clear ALL sessionStorage
+      console.log("Clearing sessionStorage...");
+      sessionStorage.clear();
+
+      // Clear ALL cookies (including Pod provider cookies)
+      console.log("Clearing all cookies...");
+      const cookies = document.cookie.split(";");
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i];
+        const eqPos = cookie.indexOf("=");
+        const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+        // Clear for multiple domains and paths
+        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/";
+        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=" + window.location.hostname;
+        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=." + window.location.hostname;
+        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=.datapod.igrant.io";
+        console.log("Cleared cookie:", name);
+      }
+
+      // Reset state variables
+      resetVariables();
+
+      // Clear URL params
+      window.history.replaceState({}, document.title, "/");
+
+      console.log("Logout complete - page will reload to ensure clean state");
+
+      // Force page reload after a short delay to ensure everything is cleared
+      setTimeout(() => {
+        window.location.reload();
+      }, 500);
+
+    } catch (error) {
+      console.error("Logout error:", error);
+      // Even if logout fails, clear local state and reload
+      resetVariables();
+      window.history.replaceState({}, document.title, "/");
+      setTimeout(() => {
+        window.location.reload();
+      }, 500);
+    }
+  }
 
 
 
   function resetVariables(){
     setLogInStatus("000");
+    setPodUrl(null);
+    setWebId(null);
+    setSolidFetch(null);
     //setIsLoggedIn(false);
     //setTriedLoggingIn(false);
     //setIsBusyLoggingIn(false); // I think this is unnecessary
@@ -119,7 +215,6 @@ export default function App() {
           <FileUpload
             onConverted={(text) => setTtlText(text || "")}
             onBusyChange={setLoading}
-            // <-- use the uploader’s real callback name
             onTurtleReady={({ ttlBlobUrl, ttlName }) => {
               setDownloadUrl(ttlBlobUrl || "");
               if (ttlName) setDownloadName(ttlName);
@@ -129,6 +224,10 @@ export default function App() {
               setSamples(samples);
               setStats(stats);
             }}
+            podUrl={podUrl}
+            webId={webId}
+            solidFetch={solidFetch}
+            onPodError={(error) => console.error("Pod upload error:", error)}
           />
         </div>
 
