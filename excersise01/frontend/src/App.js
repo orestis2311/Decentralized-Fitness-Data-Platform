@@ -11,12 +11,15 @@ import { logout } from "@inrupt/solid-client-authn-browser";
 //import Login from "./components/loginComponent/Login";
 import {
   handleIncomingRedirect,
-  getDefaultSession
+  getDefaultSession,
 } from "@inrupt/solid-client-authn-browser";
 
+// components & loader (for insights page)
+import RecentActivities from "./components/RecentActivities/RecentActivities";
+import Dashboard from "./components/Dashboard/Dashboard";
+import { loadActivitiesFromPod } from "./services/Activities";
 
 export default function App() {
-
   const [ttlText, setTtlText] = useState("");
   const [loading, setLoading] = useState(false);
   const [downloadUrl, setDownloadUrl] = useState("");
@@ -27,18 +30,19 @@ export default function App() {
   const [samples, setSamples] = useState([]);
   const [stats, setStats] = useState({});
 
-  //login states
+  // login states
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  //
+  // which activity is selected on the insights page
+  const [selectedActivity, setSelectedActivity] = useState(null);
+
   /*
-  Bit 1 = isLoggedIn
-  Bit 2 = triedLogginIn
-  Bit 3 = failedToLogIn
+    Bit 1 = isLoggedIn
+    Bit 2 = triedLogginIn
+    Bit 3 = failedToLogIn
 
-  000 = user is logged out, user didnt try to log in, user didnt fail to login
-
-  100 = user tried to login
+    000 = user is logged out, user didnt try to log in, user didnt fail to login
+    100 = user tried to login
   */
   const [logInStatus, setLogInStatus] = useState("000");
 
@@ -49,24 +53,31 @@ export default function App() {
   const [webId, setWebId] = useState(null);
   const [solidFetch, setSolidFetch] = useState(null);
 
+  // activities + tiny hash router
+  const [activities, setActivities] = useState([]);
+  const [route, setRoute] = useState(() => window.location.hash || "#/upload"); // "#/upload" | "#/insights"
 
+  useEffect(() => {
+    const onHash = () => setRoute(window.location.hash || "#/upload");
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
-  function deleteLocalStorage(){
+  function deleteLocalStorage() {
     window.localStorage.clear();
   }
 
-
-
-  //the user doesnt have to be logged out if he refreshes - dont delete cookies
-  useEffect(() =>{
-    //step 2
+  // the user doesnt have to be logged out if he refreshes - dont delete cookies
+  useEffect(() => {
+    // step 2
     async function handleRedirectAfterLogin() {
       console.log("Checking for incoming redirect...");
       console.log("Current URL:", window.location.href);
 
       // Check if we're actually handling a redirect (URL has OAuth parameters)
       const urlParams = new URLSearchParams(window.location.search);
-      const hasAuthParams = urlParams.has('code') || urlParams.has('state') || urlParams.has('iss');
+      const hasAuthParams =
+        urlParams.has("code") || urlParams.has("state") || urlParams.has("iss");
 
       console.log("Has auth params:", hasAuthParams);
 
@@ -93,7 +104,7 @@ export default function App() {
           console.error("Error getting Pod URL:", error);
         }
 
-        //status = user tried logging in and succeeded
+        // status = user tried logging in and succeeded
         setLogInStatus("110");
       } else if (hasAuthParams) {
         // Only set failed status if we were actually trying to handle a redirect
@@ -105,80 +116,41 @@ export default function App() {
       // else: No auth params, user just loaded the page - keep status at "000"
     }
     handleRedirectAfterLogin();
-  },[])
+  }, []);
+
+  // load activities once podUrl & solidFetch are ready
+  useEffect(() => {
+    if (!podUrl || !solidFetch) return;
+    (async () => {
+      try {
+        const list = await loadActivitiesFromPod({ podUrl, solidFetch });
+        setActivities(Array.isArray(list) ? list : []);
+      } catch (e) {
+        console.warn("Failed to load activities from Pod:", e);
+        setActivities([]);
+      }
+    })();
+  }, [podUrl, solidFetch]);
 
   async function handleLogout() {
     try {
-      console.log("Logging out...");
+      console.log("Logging out from Solid...");
 
-      // Logout from Solid session
-      await getDefaultSession().logout();
-
-      // Clear all Solid-related data from localStorage
-      console.log("Clearing localStorage...");
-      const keysToRemove = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && (
-          key.startsWith('solidClientAuthenticationUser') ||
-          key.startsWith('solid') ||
-          key.includes('oidc') ||
-          key.includes('session')
-        )) {
-          keysToRemove.push(key);
-        }
-      }
-      keysToRemove.forEach(key => {
-        console.log("Removing localStorage key:", key);
-        localStorage.removeItem(key);
-      });
-
-      // Clear ALL sessionStorage
-      console.log("Clearing sessionStorage...");
-      sessionStorage.clear();
-
-      // Clear ALL cookies (including Pod provider cookies)
-      console.log("Clearing all cookies...");
-      const cookies = document.cookie.split(";");
-      for (let i = 0; i < cookies.length; i++) {
-        const cookie = cookies[i];
-        const eqPos = cookie.indexOf("=");
-        const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
-        // Clear for multiple domains and paths
-        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/";
-        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=" + window.location.hostname;
-        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=." + window.location.hostname;
-        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=.datapod.igrant.io";
-        console.log("Cleared cookie:", name);
-      }
-
-      // Reset state variables
+      await logout();
+      // Clear only apps Solid-related state
       resetVariables();
+      // remove auth params from URL so refresh is clean
+      window.history.replaceState({}, document.title, window.location.pathname);
 
-      // Clear URL params
-      window.history.replaceState({}, document.title, "/");
-
-      console.log("Logout complete - page will reload to ensure clean state");
-
-      // Force page reload after a short delay to ensure everything is cleared
-      setTimeout(() => {
-        window.location.reload();
-      }, 500);
-
+      console.log("Logout complete .");
     } catch (error) {
       console.error("Logout error:", error);
-      // Even if logout fails, clear local state and reload
+
       resetVariables();
-      window.history.replaceState({}, document.title, "/");
-      setTimeout(() => {
-        window.location.reload();
-      }, 500);
     }
   }
 
-
-
-  function resetVariables(){
+  function resetVariables() {
     setLogInStatus("000");
     setPodUrl(null);
     setWebId(null);
@@ -189,152 +161,179 @@ export default function App() {
   }
 
   return (
-    //should be something like this i believe
-    
     <div>
-      {logInStatus.charAt(1) === '0' && (
-        <Login />
-      )}
+      {logInStatus.charAt(1) === "0" && <Login />}
 
-      {logInStatus.charAt(1) !== '0' &&
-      logInStatus.charAt(2) === '1' && (
+      {logInStatus.charAt(1) !== "0" && logInStatus.charAt(2) === "1" && (
         <div className="failedLogin-container">
-          <p className="failedLogin-Text">Login Failed. Press reset to be allowed to login again</p>
+          <p className="failedLogin-Text">
+            Login Failed. Press reset to be allowed to login again
+          </p>
           <button className="failedLogin-btn" onClick={resetVariables}>
             Reset
           </button>
         </div>
       )}
 
-      {logInStatus.charAt(1) !== '0' && logInStatus.charAt(0) === '1' && (
+      {logInStatus.charAt(1) !== "0" && logInStatus.charAt(0) === "1" && (
+        <div>
+          {/* tiny nav to switch page via hash (no dependency) */}
+          <div
+            className="top-mini-nav"
+            style={{ display: "flex", gap: 8, margin: "8px 0" }}
+          >
+            <button onClick={() => (window.location.hash = "#/upload")}>
+              Upload
+            </button>
+            <button onClick={() => (window.location.hash = "#/insights")}>
+              Insights
+            </button>
+          </div>
+
+          {/* UPLOAD PAGE (existing UI) — just hidden when on insights */}
+          <div style={{ display: route === "#/insights" ? "none" : "block" }}>
             <div className="app-shell">
-      <div className="top-grid">
+              <div className="top-grid">
+                <button onClick={handleLogout} className="logout-btn">
+                  Logout
+                </button>
+                <div className="left">
+                  <FileUpload
+                    onConverted={(text) => setTtlText(text || "")}
+                    onBusyChange={setLoading}
+                    onTurtleReady={({ ttlBlobUrl, ttlName }) => {
+                      setDownloadUrl(ttlBlobUrl || "");
+                      if (ttlName) setDownloadName(ttlName);
+                    }}
+                    onMapData={({ gps = [], samples = [], stats = {} }) => {
+                      setPoints(gps);
+                      setSamples(samples);
+                      setStats(stats);
+                    }}
+                    podUrl={podUrl}
+                    webId={webId}
+                    solidFetch={solidFetch}
+                    onPodError={(error) => console.error("Pod upload error:", error)}
+                  />
+                </div>
 
-        <button onClick = {handleLogout} className="logout-btn">Logout</button>
-        <div className="left">
-          <FileUpload
-            onConverted={(text) => setTtlText(text || "")}
-            onBusyChange={setLoading}
-            onTurtleReady={({ ttlBlobUrl, ttlName }) => {
-              setDownloadUrl(ttlBlobUrl || "");
-              if (ttlName) setDownloadName(ttlName);
-            }}
-            onMapData={({ gps = [], samples = [], stats = {} }) => {
-              setPoints(gps);
-              setSamples(samples);
-              setStats(stats);
-            }}
-            podUrl={podUrl}
-            webId={webId}
-            solidFetch={solidFetch}
-            onPodError={(error) => console.error("Pod upload error:", error)}
-          />
-        </div>
-
-        <div className="right">
-          <TtlSummary
-            ttlText={ttlText}
-            loading={loading}
-            downloadUrl={downloadUrl}
-            downloadName={downloadName}
-          />
-        </div>
-      </div>
-
-      {points.length > 1 && (
-        <div className="bottom-row">
-          <MapView points={points} samples={samples} stats={stats} />
-        </div>
-      )}
-
-      <div className="bottom-row">
-        <TurtleDisplay
-          ttlText={ttlText}
-          loading={loading}
-          downloadUrl={downloadUrl}
-          downloadName={downloadName}
-        />
-      </div>
-    </div>
-      )}
-
-    </div>
-
-
-    /*
-
-          {logInStatus.charAt(1) === '0'? (
-            <Login/>
-
-          ) : (
-            
-            logInStatus.charAt(2)==='1' &&
-            (
-              <div className="failedLogin-container">
-                  <p className="failedLogin-Text">Login Failed. Press reset to be allowed to login again</p>
-                  <button className = "failedLogin-btn" onClick={resetVariables}>Reset</button>
+                <div className="right">
+                  <TtlSummary
+                    ttlText={ttlText}
+                    loading={loading}
+                    downloadUrl={downloadUrl}
+                    downloadName={downloadName}
+                  />
+                </div>
               </div>
-              
-            )
 
-            logInStatus.charAt(0) === '1' &&
-            (
-              null;
-            )
-          )}
+              {points.length > 1 && (
+                <div className="bottom-row">
+                  <MapView points={points} samples={samples} stats={stats} />
+                </div>
+              )}
 
-    */
-  
+              <div className="bottom-row">
+                <TurtleDisplay
+                  ttlText={ttlText}
+                  loading={loading}
+                  downloadUrl={downloadUrl}
+                  downloadName={downloadName}
+                />
+              </div>
+            </div>
+          </div>
 
+          {/* INSIGHTS PAGE (RecentActivities + Dashboard) */}
+          <div style={{ display: route === "#/insights" ? "block" : "none" }}>
+            <button onClick={handleLogout} className="logout-btn">
+              Logout
+            </button>
+            
+            {/* Two-column Insights layout */}
+            <div className="insights-container">
+              {/* Left column = list */}
+              <section className="left-col">
+                <div className="card">
+                  <RecentActivities
+                    activities={activities}
+                    onOpenActivity={(act) => {
+                      if (!act) return;
+                      setSelectedActivity(act);
+                      setPoints(act.points || []);
+                      setSamples([]);
+                      setStats({
+                        distanceMeters: act.distanceMeters || 0,
+                        durationSeconds: act.durationSeconds || 0,
+                        avgHeartRate: act.avgHeartRate ?? null,
+                      });
+                      setTtlText(act.ttlText || "");
+                    }}
+                  />
+                </div>
+              </section>
 
+              {/* Right column = details */}
+              <section className="right-col">
+                <div className="card">
+                  {selectedActivity ? (
+                    <>
+                      <div className="detail-header">
+                        <h2 className="card-title">
+                          {selectedActivity.title ||
+                            selectedActivity.type ||
+                            "Activity"}
+                        </h2>
+                        <div className="detail-meta">
+                          <span>{selectedActivity.type || "—"}</span>
+                          <span>
+                            ·{" "}
+                            {new Date(
+                              selectedActivity.createdAt
+                            ).toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
 
-    //this is the original dashboard code
-    /*
-    <div className="app-shell">
-      <div className="top-grid">
-        <div className="left">
-          <FileUpload
-            onConverted={(text) => setTtlText(text || "")}
-            onBusyChange={setLoading}
-            // <-- use the uploader’s real callback name
-            onTurtleReady={({ ttlBlobUrl, ttlName }) => {
-              setDownloadUrl(ttlBlobUrl || "");
-              if (ttlName) setDownloadName(ttlName);
-            }}
-            onMapData={({ gps = [], samples = [], stats = {} }) => {
-              setPoints(gps);
-              setSamples(samples);
-              setStats(stats);
-            }}
-          />
-        </div>
+                      {points.length > 1 && (
+                        <div className="map-wrap">
+                          <MapView
+                            points={points}
+                            samples={samples}
+                            stats={stats}
+                          />
+                        </div>
+                      )}
 
-        <div className="right">
-          <TtlSummary
-            ttlText={ttlText}
-            loading={loading}
-            downloadUrl={downloadUrl}
-            downloadName={downloadName}
-          />
-        </div>
-      </div>
+                      {ttlText && (
+                        <div className="ttl-wrap">
+                          <TurtleDisplay
+                            ttlText={ttlText}
+                            loading={false}
+                            downloadUrl=""
+                            downloadName={
+                              selectedActivity?.id || "selected.ttl"
+                            }
+                          />
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="detail-header">
+                      <p className="detail-meta">Select an activity from the list to view details</p>
+                    </div>
+                  )}
 
-      {points.length > 1 && (
-        <div className="bottom-row">
-          <MapView points={points} samples={samples} stats={stats} />
+                  <h2 className="card-title" style={{ marginTop: 16 }}>
+                    Dashboard
+                  </h2>
+                  <Dashboard activities={activities} />
+                </div>
+              </section>
+            </div>
+          </div>
         </div>
       )}
-
-      <div className="bottom-row">
-        <TurtleDisplay
-          ttlText={ttlText}
-          loading={loading}
-          downloadUrl={downloadUrl}
-          downloadName={downloadName}
-        />
-      </div>
     </div>
-    */
   );
-  
 }

@@ -1,0 +1,92 @@
+.recent-activities-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  color: #eee;
+}
+
+.activities-list-card,
+.activity-detail-card {
+  background: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.activities-list-card {
+  flex: 1 1 320px;
+  min-width: 300px;
+}
+
+.activity-detail-card {
+  flex: 2 1 400px;
+  min-width: 320px;
+}
+
+.activities-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  color: #ccc;
+}
+
+.activities-table th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: #aaa;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #333;
+}
+
+.activities-table td {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid #222;
+}
+
+.activity-row {
+  cursor: pointer;
+}
+.activity-row:hover {
+  background: #2a2a2a;
+}
+.activity-row.selected {
+  background: #333;
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: #888;
+  margin-top: -0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.sub {
+  color: #888;
+  font-size: 0.8rem;
+  margin-top: -0.5rem;
+  margin-bottom: 1rem;
+}
+
+.map-wrapper {
+  margin-bottom: 1rem;
+  background: #000;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 0.5rem;
+}
+
+.ttl-wrapper {
+  background: #0a0a0a;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #9f9;
+}
+
+.placeholder-box {
+  color: #777;
+  font-size: 0.9rem;
+}

@@ -1,0 +1,55 @@
+.dashboard-layout {
+  background: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 1rem;
+  color: #eee;
+  max-width: 900px;
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: #888;
+  margin-top: -0.5rem;
+  margin-bottom: 1rem;
+}
+
+.cards-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.stat-card {
+  background: #222;
+  border: 1px solid #444;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  min-width: 150px;
+  flex: 1 1 150px;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  color: #aaa;
+}
+.stat-value {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.types-section {
+  margin-top: 1.5rem;
+  background: #111;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.type-list {
+  margin: 0;
+  padding-left: 1rem;
+  color: #ccc;
+  font-size: 0.9rem;
+}
