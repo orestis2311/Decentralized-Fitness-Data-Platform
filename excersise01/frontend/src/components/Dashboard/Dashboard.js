@@ -2,7 +2,6 @@ import React, { useMemo } from "react";
 import "../Dashboard/Dashboard.css";
 
 export default function Dashboard() {
-  // same type of data structure as RecentActivities
   const activities = [
     {
       id: "run-2025-04-17-1.ttl",
@@ -33,7 +32,7 @@ export default function Dashboard() {
     }
   ];
 
-  // aggregate stats
+  // stats
   const stats = useMemo(() => {
     const totalWorkouts = activities.length;
 
@@ -69,7 +68,6 @@ export default function Dashboard() {
       <h2>Your Activity Summary</h2>
       <p className="hint">
         Aggregated from your recent activities.
-        (In final version this will come from your Solid Pod.)
       </p>
 
       <div className="cards-row">

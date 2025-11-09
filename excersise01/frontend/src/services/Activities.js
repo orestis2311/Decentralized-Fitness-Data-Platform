@@ -17,7 +17,7 @@ const NS = {
   exDuration: "http://example.org/fitness#durationSeconds",
   exAvgHR: "http://example.org/fitness#avgHeartRate",
   exTtlUrl: "http://example.org/fitness#ttlUrl",
-  exType: "http://example.org/fitness#type", // Running/Cycling/etc. if your index stores it
+  exType: "http://example.org/fitness#type", // Running/Cycling/etc. if index stores it
 };
 
 // Change these to match final paths
@@ -29,7 +29,7 @@ const guessContainerUrl = (podUrl) =>
 export async function loadActivitiesFromPod({ podUrl, solidFetch }) {
   if (!podUrl || !solidFetch) return [];
 
-  // 1) Try the official index.ttl (Bullet 3 happy path)
+  // 1) Try the official index.ttl 
   try {
     const indexUrl = guessIndexUrl(podUrl);
     const ds = await getSolidDataset(indexUrl, { fetch: solidFetch });
@@ -93,7 +93,7 @@ export async function loadActivitiesFromPod({ podUrl, solidFetch }) {
   }
 }
 
-// ---- helpers ----
+//helpers
 function shapeActivity(a) {
   return {
     id: a.id,
