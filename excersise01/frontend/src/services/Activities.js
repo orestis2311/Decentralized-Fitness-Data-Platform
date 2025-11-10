@@ -1,123 +1,139 @@
 // src/services/Activities.js
-// Add this file. No changes to teammates' code needed.
+import { getFile } from "@inrupt/solid-client";
+import { Parser, DataFactory } from "n3";
 
-import {
-  getSolidDataset,
-  getThingAll,
-  getStringNoLocale,
-  getUrlAll,
-  getContainedResourceUrlAll,
-} from "@inrupt/solid-client";
+const { namedNode, literal } = DataFactory;
 
-const NS = {
-  rdfType: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
-  dctTitle: "http://purl.org/dc/terms/title",
-  dctCreated: "http://purl.org/dc/terms/created",
-  exDistance: "http://example.org/fitness#distanceMeters",
-  exDuration: "http://example.org/fitness#durationSeconds",
-  exAvgHR: "http://example.org/fitness#avgHeartRate",
-  exTtlUrl: "http://example.org/fitness#ttlUrl",
-  exType: "http://example.org/fitness#type", // Running/Cycling/etc. if index stores it
-};
+const DCT = "http://purl.org/dc/terms/";
+const LDP = "http://www.w3.org/ns/ldp#";
+const FIT = "http://example.org/fitness#";
+const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+const XSD = "http://www.w3.org/2001/XMLSchema#";
 
-// Change these to match final paths
-const guessIndexUrl = (podUrl) =>
-  `${podUrl.replace(/\/$/, "")}/public/fitness/index.ttl`;
-const guessContainerUrl = (podUrl) =>
-  `${podUrl.replace(/\/$/, "")}/public/fitness/`;
+export function buildIndexUrl(podUrl) {
+  return `${podUrl.replace(/\/+$/, "")}/private/fitness/index.ttl`;
+}
 
-export async function loadActivitiesFromPod({ podUrl, solidFetch }) {
-  if (!podUrl || !solidFetch) return [];
-
-  // 1) Try the official index.ttl 
+/**
+ * Read /private/fitness/index.ttl and return a list of activity summaries.
+ * Each item: { id, url, type, title, createdAt, totalDistance, durationSeconds, avgHeartRate }
+ */
+export async function listActivitiesFromIndex({ fetch, podUrl }) {
+  const indexUrl = buildIndexUrl(podUrl);
+  let ttl = "";
   try {
-    const indexUrl = guessIndexUrl(podUrl);
-    const ds = await getSolidDataset(indexUrl, { fetch: solidFetch });
-    const things = getThingAll(ds);
-
-    const items = things.map((t) => {
-      const createdAt = getStringNoLocale(t, NS.dctCreated);
-      const title = getStringNoLocale(t, NS.dctTitle);
-      const distance = num(getStringNoLocale(t, NS.exDistance));
-      const duration = num(getStringNoLocale(t, NS.exDuration));
-      const avgHR = num(getStringNoLocale(t, NS.exAvgHR));
-      const ttlUrl =
-        getStringNoLocale(t, NS.exTtlUrl) || getUrlAll(t, NS.exTtlUrl)?.[0];
-      const type =
-        getStringNoLocale(t, NS.exType) || "Activity";
-
-      return shapeActivity({
-        id: ttlUrl || title || createdAt || rid(),
-        type,
-        title: title || "Activity",
-        createdAt: createdAt || new Date().toISOString(),
-        distanceMeters: distance ?? 0,
-        durationSeconds: duration ?? 0,
-        avgHeartRate: avgHR ?? null,
-        points: [],     
-        ttlText: "",    
-      });
-    });
-
-    if (items.length > 0) return items;
+    const file = await getFile(indexUrl, { fetch });
+    ttl = await file.text();
+    console.log("[Activities] Fetched index.ttl, length:", ttl.length);
   } catch (e) {
-    // index.ttl might not exist yet -> fall through to container scan
-  }
-
-  // 2) Fallback: scan a container for .ttl files (works even before index.ttl exists)
-  try {
-    const containerUrl = guessContainerUrl(podUrl);
-    const container = await getSolidDataset(containerUrl, { fetch: solidFetch });
-    const children = getContainedResourceUrlAll(container)
-      .filter((u) => u.endsWith(".ttl"));
-
-    // Fabricate minimal activities from filenames
-    const items = children.map((url) =>
-      shapeActivity({
-        id: url,
-        type: "Activity",
-        title: basename(url),
-        createdAt: new Date().toISOString(),
-        distanceMeters: 0,
-        durationSeconds: 0,
-        avgHeartRate: null,
-        points: [],
-        ttlText: "",
-      })
-    );
-
-    return items;
-  } catch (e) {
-    // No container either → return empty, components can show mock or "no data"
+    console.error("[Activities] Failed to fetch index:", e);
     return [];
   }
+
+  const parser = new Parser({ baseIRI: indexUrl });
+  const quads = parser.parse(ttl);
+  console.log("[Activities] Parsed quads:", quads.length);
+
+  // First pass: collect all activity URLs from ldp:contains
+  const activityUrls = new Set();
+  for (const q of quads) {
+    if (q.predicate.value === `${LDP}contains`) {
+      activityUrls.add(q.object.value);
+      console.log("[Activities] Found activity URL:", q.object.value);
+    }
+  }
+
+  // Second pass: collect properties for those activities
+  const bySubject = new Map();
+  for (const url of activityUrls) {
+    bySubject.set(url, { url });
+  }
+
+  for (const q of quads) {
+    const s = q.subject.value;
+    const p = q.predicate.value;
+    const o = q.object;
+    
+    const entry = bySubject.get(s);
+    if (!entry) continue; // Skip if not an activity we're tracking
+
+    switch (p) {
+      case `${RDF}type`:
+        if (o.termType === "NamedNode" && o.value.startsWith(FIT)) {
+          entry.type = o.value.slice(FIT.length);
+        }
+        break;
+      case `${DCT}title`:
+        entry.title = o.termType === "Literal" ? o.value : entry.title;
+        break;
+      case `${DCT}created`:
+        entry.createdAt = o.termType === "Literal" ? o.value : entry.createdAt;
+        break;
+      case `${FIT}totalDistance`:
+        entry.totalDistance = o.termType === "Literal" ? Number(o.value) : entry.totalDistance;
+        break;
+      case `${FIT}duration`:
+        entry.durationSeconds = durationLiteralToSeconds(o);
+        break;
+      case `${FIT}averageHeartRate`:
+        entry.avgHeartRate = o.termType === "Literal" ? Number(o.value) : entry.avgHeartRate;
+        break;
+      default:
+        break;
+    }
+  }
+
+  console.log("[Activities] Parsed entries:", [...bySubject.values()]);
+
+  // normalize + id
+  const list = [...bySubject.values()].map((a) => ({
+    id: toFileName(a.url),
+    url: a.url,
+    type: a.type || "Activity",
+    title: a.title || toFileName(a.url),
+    createdAt: a.createdAt || null,
+    distanceMeters: a.totalDistance ?? null,
+    durationSeconds: a.durationSeconds ?? null,
+    avgHeartRate: a.avgHeartRate ?? null,
+  }));
+
+  // sort by created desc if present
+  list.sort((a, b) => {
+    const ta = a.createdAt ? Date.parse(a.createdAt) : 0;
+    const tb = b.createdAt ? Date.parse(b.createdAt) : 0;
+    return tb - ta;
+  });
+
+  console.log("[Activities] Final list:", list);
+  return list;
 }
 
-//helpers
-function shapeActivity(a) {
-  return {
-    id: a.id,
-    type: a.type,
-    title: a.title,
-    createdAt: a.createdAt,
-    distanceMeters: a.distanceMeters,
-    durationSeconds: a.durationSeconds,
-    avgHeartRate: a.avgHeartRate,
-    points: a.points || [],
-    ttlText: a.ttlText || "",
-  };
+function durationLiteralToSeconds(obj) {
+  // obj is a literal like "PT25M"^^xsd:duration or just "PT25M"
+  const v = obj.termType === "Literal" ? obj.value : null;
+  if (!v) return null;
+  const h = +(/(\d+)H/.exec(v)?.[1] ?? 0);
+  const m = +(/(\d+)M/.exec(v)?.[1] ?? 0);
+  const s = +(/(\d+)S/.exec(v)?.[1] ?? 0);
+  return h * 3600 + m * 60 + s;
 }
-function num(v) {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
-function basename(url) {
+
+function toFileName(url) {
   try {
-    return decodeURIComponent(url.split("/").filter(Boolean).pop() || url);
+    const u = new URL(url);
+    return u.pathname.split("/").pop() || url;
   } catch {
     return url;
   }
 }
-function rid() {
-  return "act-" + Math.random().toString(36).slice(2, 10);
+
+/** Fetch the raw TTL of a specific activity URL (for the right panel/map). */
+export async function fetchActivityTtl({ fetch, activityUrl }) {
+  try {
+    const file = await getFile(activityUrl, { fetch });
+    return await file.text();
+  } catch (e) {
+    console.error("[Activities] Failed to fetch activity TTL:", e);
+    throw new Error(`Failed to fetch activity: ${e.message}`);
+  }
 }

@@ -3,6 +3,8 @@ import uploadIcon from "../../assets/uploadIcon.png";
 import cloudUpload from "../../assets/cloudUpload.png";
 import "./fileUpload.css";
 import PodStorage from "../../services/PodStorage";
+import { updateIndexWithActivity } from "../../services/indexManager";
+
 
 const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPodError, podUrl, webId, solidFetch }) => {
   const inputRef = useRef(null);
@@ -155,52 +157,80 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
     };
   };
 
+  const ptToSeconds = (pt) => {
+  if (!pt) return null;
+  // supports PT#H#M#S (any subset)
+  const h = +(/(\d+)H/i.exec(pt)?.[1] ?? 0);
+  const m = +(/(\d+)M/i.exec(pt)?.[1] ?? 0);
+  const s = +(/(\d+)S/i.exec(pt)?.[1] ?? 0);
+  return h * 3600 + m * 60 + s;
+};
 
-  const uploadToPod = async (ttlText, filename) => {
-    if (!podUrl || !webId || !solidFetch) {
-      console.log('Pod authentication not available, skipping upload');
-      return;
+
+ const uploadToPod = async (ttlText, filename) => {
+  if (!podUrl || !webId || !solidFetch) {
+    console.log('Pod authentication not available, skipping upload');
+    return;
+  }
+
+  setUploadingToPod(true);
+  setPodUploadStatus('Uploading to Pod...');
+
+  try {
+    const metadata = extractActivityMetadata(ttlText, filename);
+
+    // 1) Upload TTL to /private/fitness/
+    const result = await PodStorage.uploadActivity(
+      podUrl,
+      webId,
+      ttlText,
+      metadata,
+      solidFetch
+    );
+
+    setPodUploadStatus(`✓ Uploaded to Pod: ${result.filename}`);
+    console.log('Successfully uploaded to Pod:', result);
+
+    // 2) Append to /private/fitness/index.ttl  (Bullet 3)
+    const durationSeconds = ptToSeconds(metadata.duration);
+    await updateIndexWithActivity({
+      fetch: solidFetch,
+      podUrl,                              // e.g. https://<user>.pod.inrupt.com
+      activityFileUrl: result.url,         // full URL returned by upload
+      meta: {
+        activityType: metadata.type,       // "Running", "Cycling", etc.
+        title: metadata.title,
+        creator: webId,                    // your WebID
+        created: metadata.timestamp || new Date().toISOString(),
+        modified: new Date().toISOString(),
+        totalDistance: metadata.totalDistance ?? undefined,
+        durationSeconds: durationSeconds ?? undefined,
+        avgHeartRate: metadata.averageHeartRate ?? undefined,
+      },
+    });
+
+    setPodUploadStatus('✓ Index updated (index.ttl)');
+
+    // Notify parent to refresh activity list
+    if (onTurtleReady) {
+      onTurtleReady({
+        ttlBlobUrl: ttlURL,
+        ttlName: ttlName,
+        podUploaded: true,
+        podUrl: result.url
+      });
     }
+  } catch (error) {
+    console.error('Error uploading to Pod:', error);
+    const errorMessage = error.message || 'Unknown error';
+    setPodUploadStatus(`✗ Pod upload/index update failed: ${errorMessage}`);
 
-    setUploadingToPod(true);
-    setPodUploadStatus('Uploading to Pod...');
+    if (onPodError) onPodError(errorMessage);
+  } finally {
+    setUploadingToPod(false);
+  }
+};
 
-    try {
-      const metadata = extractActivityMetadata(ttlText, filename);
-
-      const result = await PodStorage.uploadActivity(
-        podUrl,
-        webId,
-        ttlText,
-        metadata,
-        solidFetch
-      );
-
-      setPodUploadStatus(`✓ Uploaded to Pod: ${result.filename}`);
-      console.log('Successfully uploaded to Pod:', result);
-
-      // Notify parent to refresh activity list
-      if (onTurtleReady) {
-        onTurtleReady({
-          ttlBlobUrl: ttlURL,
-          ttlName: ttlName,
-          podUploaded: true,
-          podUrl: result.url
-        });
-      }
-    } catch (error) {
-      console.error('Error uploading to Pod:', error);
-      const errorMessage = error.message || 'Unknown error';
-      setPodUploadStatus(`✗ Pod upload failed: ${errorMessage}`);
-
-      // Notify parent component of the error
-      if (onPodError) {
-        onPodError(errorMessage);
-      }
-    } finally {
-      setUploadingToPod(false);
-    }
-  };
 
 
 
@@ -426,7 +456,6 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
             accept=".tcx"
             style={{ display: "none" }}
             onChange={handleFileChange}
-            onInput={handleFileChange}
           />
         </div>
 

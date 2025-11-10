@@ -1,55 +1,103 @@
+/* src/components/Dashboard/Dashboard.css */
+
 .dashboard-layout {
   background: #1a1a1a;
-  border: 1px solid #333;
   border-radius: 8px;
-  padding: 1rem;
-  color: #eee;
-  max-width: 900px;
+  padding: 20px;
+  color: white;
+}
+
+.dashboard-layout h2 {
+  margin: 0 0 8px 0;
+  font-size: 24px;
+}
+
+.dashboard-layout h3 {
+  margin: 24px 0 12px 0;
+  font-size: 18px;
+  color: #4ade80;
 }
 
 .hint {
-  font-size: 0.8rem;
-  color: #888;
-  margin-top: -0.5rem;
-  margin-bottom: 1rem;
+  margin: 0 0 24px 0;
+  color: #999;
+  font-size: 13px;
+  font-style: italic;
 }
 
 .cards-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
 }
 
 .stat-card {
-  background: #222;
-  border: 1px solid #444;
+  background: #2a2a2a;
   border-radius: 8px;
-  padding: 0.75rem 1rem;
-  min-width: 150px;
-  flex: 1 1 150px;
+  padding: 20px;
+  transition: transform 0.2s;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  background: #333;
 }
 
 .stat-label {
-  font-size: 0.8rem;
-  color: #aaa;
+  font-size: 13px;
+  color: #999;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
 }
+
 .stat-value {
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: #fff;
+  font-size: 28px;
+  font-weight: 700;
+  color: #4ade80;
+}
+
+.stat-sub {
+  font-size: 13px;
+  color: #bbb;
+  margin-top: 8px;
 }
 
 .types-section {
-  margin-top: 1.5rem;
-  background: #111;
-  border: 1px solid #333;
-  border-radius: 8px;
-  padding: 1rem;
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid #2a2a2a;
 }
 
 .type-list {
-  margin: 0;
-  padding-left: 1rem;
-  color: #ccc;
-  font-size: 0.9rem;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.type-list li {
+  background: #2a2a2a;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.type-list strong {
+  color: #4ade80;
+  margin-right: 4px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .cards-row {
+    grid-template-columns: 1fr;
+  }
+  
+  .stat-value {
+    font-size: 24px;
+  }
 }

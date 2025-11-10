@@ -8,16 +8,14 @@ import MapView from "./components/MapView/MapView";
 import Login from "./components/loginComponent/login";
 import PodStorage from "./services/PodStorage";
 import { logout } from "@inrupt/solid-client-authn-browser";
-//import Login from "./components/loginComponent/Login";
 import {
   handleIncomingRedirect,
   getDefaultSession,
 } from "@inrupt/solid-client-authn-browser";
 
-// components & loader (for insights page)
+// components for insights page
 import RecentActivities from "./components/RecentActivities/RecentActivities";
 import Dashboard from "./components/Dashboard/Dashboard";
-import { loadActivitiesFromPod } from "./services/Activities";
 
 export default function App() {
   const [ttlText, setTtlText] = useState("");
@@ -30,32 +28,19 @@ export default function App() {
   const [samples, setSamples] = useState([]);
   const [stats, setStats] = useState({});
 
-  // login states
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-
-  // which activity is selected on the insights page
-  const [selectedActivity, setSelectedActivity] = useState(null);
-
-  /*
-    Bit 1 = isLoggedIn
-    Bit 2 = triedLogginIn
-    Bit 3 = failedToLogIn
-
-    000 = user is logged out, user didnt try to log in, user didnt fail to login
-    100 = user tried to login
-  */
+  // login status (bit flags: isLoggedIn | triedLogginIn | failedToLogIn)
   const [logInStatus, setLogInStatus] = useState("000");
-
-  const [isBusyLoggingIn, setIsBusyLoggingIn] = useState(false);
 
   // Solid Pod state
   const [podUrl, setPodUrl] = useState(null);
   const [webId, setWebId] = useState(null);
   const [solidFetch, setSolidFetch] = useState(null);
 
-  // activities + tiny hash router
-  const [activities, setActivities] = useState([]);
-  const [route, setRoute] = useState(() => window.location.hash || "#/upload"); // "#/upload" | "#/insights"
+  // Refresh trigger for insights page
+  const [insightsRefreshKey, setInsightsRefreshKey] = useState(0);
+
+  // tiny hash router
+  const [route, setRoute] = useState(() => window.location.hash || "#/upload");
 
   useEffect(() => {
     const onHash = () => setRoute(window.location.hash || "#/upload");
@@ -63,18 +48,12 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  function deleteLocalStorage() {
-    window.localStorage.clear();
-  }
-
-  // the user doesnt have to be logged out if he refreshes - dont delete cookies
+  // Handle incoming redirect after login
   useEffect(() => {
-    // step 2
     async function handleRedirectAfterLogin() {
       console.log("Checking for incoming redirect...");
       console.log("Current URL:", window.location.href);
 
-      // Check if we're actually handling a redirect (URL has OAuth parameters)
       const urlParams = new URLSearchParams(window.location.search);
       const hasAuthParams =
         urlParams.has("code") || urlParams.has("state") || urlParams.has("iss");
@@ -91,11 +70,9 @@ export default function App() {
       if (session.info.isLoggedIn) {
         console.log("User is logged in with WebID:", session.info.webId);
 
-        // Set Solid session details
         setWebId(session.info.webId);
         setSolidFetch(() => session.fetch);
 
-        // Get Pod URL
         try {
           const url = await PodStorage.getPodUrl(session.info.webId, session.fetch);
           setPodUrl(url);
@@ -104,48 +81,26 @@ export default function App() {
           console.error("Error getting Pod URL:", error);
         }
 
-        // status = user tried logging in and succeeded
         setLogInStatus("110");
       } else if (hasAuthParams) {
-        // Only set failed status if we were actually trying to handle a redirect
         console.log("Login redirect failed");
         setLogInStatus("101");
       } else {
         console.log("No active session, no auth params - showing login screen");
       }
-      // else: No auth params, user just loaded the page - keep status at "000"
     }
     handleRedirectAfterLogin();
   }, []);
 
-  // load activities once podUrl & solidFetch are ready
-  useEffect(() => {
-    if (!podUrl || !solidFetch) return;
-    (async () => {
-      try {
-        const list = await loadActivitiesFromPod({ podUrl, solidFetch });
-        setActivities(Array.isArray(list) ? list : []);
-      } catch (e) {
-        console.warn("Failed to load activities from Pod:", e);
-        setActivities([]);
-      }
-    })();
-  }, [podUrl, solidFetch]);
-
   async function handleLogout() {
     try {
       console.log("Logging out from Solid...");
-
       await logout();
-      // Clear only apps Solid-related state
       resetVariables();
-      // remove auth params from URL so refresh is clean
       window.history.replaceState({}, document.title, window.location.pathname);
-
-      console.log("Logout complete .");
+      console.log("Logout complete.");
     } catch (error) {
       console.error("Logout error:", error);
-
       resetVariables();
     }
   }
@@ -155,15 +110,14 @@ export default function App() {
     setPodUrl(null);
     setWebId(null);
     setSolidFetch(null);
-    //setIsLoggedIn(false);
-    //setTriedLoggingIn(false);
-    //setIsBusyLoggingIn(false); // I think this is unnecessary
   }
 
   return (
     <div>
+      {/* Not logged in - show login */}
       {logInStatus.charAt(1) === "0" && <Login />}
 
+      {/* Login failed */}
       {logInStatus.charAt(1) !== "0" && logInStatus.charAt(2) === "1" && (
         <div className="failedLogin-container">
           <p className="failedLogin-Text">
@@ -175,28 +129,26 @@ export default function App() {
         </div>
       )}
 
+      {/* Logged in successfully */}
       {logInStatus.charAt(1) !== "0" && logInStatus.charAt(0) === "1" && (
         <div>
-          {/* tiny nav to switch page via hash (no dependency) */}
-          <div
-            className="top-mini-nav"
-            style={{ display: "flex", gap: 8, margin: "8px 0" }}
-          >
+          {/* Navigation */}
+          <div className="top-mini-nav" style={{ display: "flex", gap: 8, margin: "8px 0" }}>
             <button onClick={() => (window.location.hash = "#/upload")}>
               Upload
             </button>
             <button onClick={() => (window.location.hash = "#/insights")}>
               Insights
             </button>
+            <button onClick={handleLogout} className="logout-btn" style={{ marginLeft: "auto" }}>
+              Logout
+            </button>
           </div>
 
-          {/* UPLOAD PAGE (existing UI) — just hidden when on insights */}
+          {/* UPLOAD PAGE */}
           <div style={{ display: route === "#/insights" ? "none" : "block" }}>
             <div className="app-shell">
               <div className="top-grid">
-                <button onClick={handleLogout} className="logout-btn">
-                  Logout
-                </button>
                 <div className="left">
                   <FileUpload
                     onConverted={(text) => setTtlText(text || "")}
@@ -214,6 +166,10 @@ export default function App() {
                     webId={webId}
                     solidFetch={solidFetch}
                     onPodError={(error) => console.error("Pod upload error:", error)}
+                    onPodSuccess={() => {
+                      console.log("File uploaded to Pod - triggering insights refresh");
+                      setInsightsRefreshKey(prev => prev + 1);
+                    }}
                   />
                 </div>
 
@@ -244,92 +200,24 @@ export default function App() {
             </div>
           </div>
 
-          {/* INSIGHTS PAGE (RecentActivities + Dashboard) */}
+          {/* INSIGHTS PAGE */}
           <div style={{ display: route === "#/insights" ? "block" : "none" }}>
-            <button onClick={handleLogout} className="logout-btn">
-              Logout
-            </button>
-            
-            {/* Two-column Insights layout */}
-            <div className="insights-container">
-              {/* Left column = list */}
-              <section className="left-col">
-                <div className="card">
-                  <RecentActivities
-                    activities={activities}
-                    onOpenActivity={(act) => {
-                      if (!act) return;
-                      setSelectedActivity(act);
-                      setPoints(act.points || []);
-                      setSamples([]);
-                      setStats({
-                        distanceMeters: act.distanceMeters || 0,
-                        durationSeconds: act.durationSeconds || 0,
-                        avgHeartRate: act.avgHeartRate ?? null,
-                      });
-                      setTtlText(act.ttlText || "");
-                    }}
-                  />
-                </div>
-              </section>
+            {/* Dashboard at top */}
+            <div style={{ padding: "20px", maxWidth: "1600px", margin: "0 auto" }}>
+              <Dashboard 
+                podUrl={podUrl} 
+                solidFetch={solidFetch}
+                refreshKey={insightsRefreshKey}
+              />
+            </div>
 
-              {/* Right column = details */}
-              <section className="right-col">
-                <div className="card">
-                  {selectedActivity ? (
-                    <>
-                      <div className="detail-header">
-                        <h2 className="card-title">
-                          {selectedActivity.title ||
-                            selectedActivity.type ||
-                            "Activity"}
-                        </h2>
-                        <div className="detail-meta">
-                          <span>{selectedActivity.type || "—"}</span>
-                          <span>
-                            ·{" "}
-                            {new Date(
-                              selectedActivity.createdAt
-                            ).toLocaleString()}
-                          </span>
-                        </div>
-                      </div>
-
-                      {points.length > 1 && (
-                        <div className="map-wrap">
-                          <MapView
-                            points={points}
-                            samples={samples}
-                            stats={stats}
-                          />
-                        </div>
-                      )}
-
-                      {ttlText && (
-                        <div className="ttl-wrap">
-                          <TurtleDisplay
-                            ttlText={ttlText}
-                            loading={false}
-                            downloadUrl=""
-                            downloadName={
-                              selectedActivity?.id || "selected.ttl"
-                            }
-                          />
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="detail-header">
-                      <p className="detail-meta">Select an activity from the list to view details</p>
-                    </div>
-                  )}
-
-                  <h2 className="card-title" style={{ marginTop: 16 }}>
-                    Dashboard
-                  </h2>
-                  <Dashboard activities={activities} />
-                </div>
-              </section>
+            {/* Recent Activities full width below */}
+            <div style={{ padding: "20px", maxWidth: "1600px", margin: "0 auto" }}>
+              <RecentActivities 
+                podUrl={podUrl} 
+                solidFetch={solidFetch}
+                refreshKey={insightsRefreshKey}
+              />
             </div>
           </div>
         </div>
