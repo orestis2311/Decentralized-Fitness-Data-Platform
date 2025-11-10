@@ -63,7 +63,7 @@ export default function Dashboard({ podUrl, solidFetch, refreshKey }) {
   // -------- render --------
   return (
     <div className="dashboard-layout">
-      <h2>Your Activity Summary</h2>
+      <h2>Dashboard</h2>
 
       {loading ? (
         <div className="stat-card">Loading…</div>
