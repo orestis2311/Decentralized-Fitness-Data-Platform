@@ -5,14 +5,13 @@ import "./fileUpload.css";
 import PodStorage from "../../services/PodStorage";
 import { updateIndexWithActivity } from "../../services/indexManager";
 
-// 🔥 ADD onPodSuccess to the props
 const FileUpload = ({ 
   onConverted, 
   onBusyChange, 
   onTurtleReady, 
   onMapData, 
   onPodError, 
-  onPodSuccess,  // ✅ ADD THIS
+  onPodSuccess,  
   podUrl, 
   webId, 
   solidFetch 
@@ -211,13 +210,11 @@ const FileUpload = ({
       setPodUploadStatus('✓ Index updated (index.ttl)');
       console.log('✅ Index.ttl updated successfully');
 
-      // 🔥 CRITICAL: Call onPodSuccess callback to trigger refresh
       if (onPodSuccess) {
         console.log('🔄 Calling onPodSuccess to trigger insights refresh');
         onPodSuccess();
       }
 
-      // Notify parent with TTL details
       if (onTurtleReady) {
         onTurtleReady({
           ttlBlobUrl: ttlURL,
