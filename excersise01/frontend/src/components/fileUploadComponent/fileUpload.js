@@ -1,8 +1,8 @@
 import React, { useRef, useState, useCallback } from "react";
 import uploadIcon from "../../assets/uploadIcon.png";
 import cloudUpload from "../../assets/cloudUpload.png";
-import "./fileUpload.css";
 import PodStorage from "../../services/PodStorage";
+import "./fileUpload.css";
 
 const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPodError, podUrl, webId, solidFetch }) => {
   const inputRef = useRef(null);
@@ -98,7 +98,6 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
     };
   };
 
-
   const extractActivityMetadata = (ttlText, filename) => {
     // Extract activity type (e.g., Running, Cycling)
     const typeMatch = /fit:ac\d+\s+a\s+fit:(\w+)/i.exec(ttlText);
@@ -155,7 +154,6 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
     };
   };
 
-
   const uploadToPod = async (ttlText, filename) => {
     if (!podUrl || !webId || !solidFetch) {
       console.log('Pod authentication not available, skipping upload');
@@ -201,8 +199,6 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
       setUploadingToPod(false);
     }
   };
-
-
 
   // Build ~27 sample markers with optional metadata for popups
   const buildSamples = (points, ttlText) => {
@@ -310,7 +306,6 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
       if (podUrl && webId && solidFetch) {
         await uploadToPod(ttlText, name);
       }
-      
     } catch (err) {
       console.error("Upload/convert failed:", err);
       alert(
@@ -379,11 +374,7 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
           {file && !fileUploaded && (
             <>
               <div className="file-name">
-                {busy ? ( <span className="loading"> <span className="spinner" /> Uploading...</span>) : (
-                  <>
-                    {fileName}
-                  </>
-                )}
+                {fileName} {busy && <span className="loading"><span className="spinner" /> Converting…</span>}
               </div>
               {!busy && (
                 <button
@@ -402,22 +393,17 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
           )}
 
           {file && fileUploaded && (
-            <>
-              <div className="uploaded-message">
-                Uploaded: {fileName}
-              </div>
-              <button
-                type="button"
-                className="newFileSelection-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  resetAll();
-                  openPicker();
-                }}
-              >
-                Done
-              </button>
-            </>
+            <button
+              type="button"
+              className="newFileSelection-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                resetAll();
+                openPicker();
+              }}
+            >
+              Done
+            </button>
           )}
 
           <input
@@ -448,8 +434,6 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
             <span className="status-text">{podUploadStatus || 'Uploading to Pod...'}</span>
           </div>
         )}
-
-
       </div>
     </section>
   );
