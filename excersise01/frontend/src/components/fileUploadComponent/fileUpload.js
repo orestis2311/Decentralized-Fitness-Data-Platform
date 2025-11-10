@@ -5,8 +5,18 @@ import "./fileUpload.css";
 import PodStorage from "../../services/PodStorage";
 import { updateIndexWithActivity } from "../../services/indexManager";
 
-
-const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPodError, podUrl, webId, solidFetch }) => {
+// 🔥 ADD onPodSuccess to the props
+const FileUpload = ({ 
+  onConverted, 
+  onBusyChange, 
+  onTurtleReady, 
+  onMapData, 
+  onPodError, 
+  onPodSuccess,  // ✅ ADD THIS
+  podUrl, 
+  webId, 
+  solidFetch 
+}) => {
   const inputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [fileName, setFileName] = useState("");
@@ -23,7 +33,6 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
   const optType = (xsdType) => `(?:\\^\\^xsd:${xsdType})?`;
 
   const extractGpsFromTTL = (ttlText) => {
-    // Prefer SensorData nodes (ordered by sd index)
     const sensorDataPattern = new RegExp(
       String.raw`fit:sd(\d+)[^\.]*?fit:latitude\s+"${numLiteral}"${optType("decimal|float")}\s*[;,]\s*fit:longitude\s+"${numLiteral}"${optType("decimal|float")}`,
       "gis"
@@ -49,7 +58,6 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
       return sensorData.map((sd) => [sd.lat, sd.lon]);
     }
 
-    // Fallback: sequential lat/lon search (typed or untyped)
     const latRe = new RegExp(String.raw`fit:latitude\s+"${numLiteral}"${optType("decimal|float")}`, "gi");
     const lonRe = new RegExp(String.raw`fit:longitude\s+"${numLiteral}"${optType("decimal|float")}`, "gi");
 
@@ -100,49 +108,40 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
     };
   };
 
-
   const extractActivityMetadata = (ttlText, filename) => {
-    // Extract activity type (e.g., Running, Cycling)
     const typeMatch = /fit:ac\d+\s+a\s+fit:(\w+)/i.exec(ttlText);
     const activityType = typeMatch ? typeMatch[1] : 'Activity';
 
-    // Extract duration (raw ISO 8601 format)
     const durMatch = /fit:duration\s+"(PT[^"]+)"(?:\^\^xsd:duration)?/i.exec(ttlText);
     const duration = durMatch ? durMatch[1] : null;
 
-    // Extract average heart rate
     const avgHRMatch = new RegExp(
       String.raw`fit:averageHeartRate\s+"${numLiteral}"${optType("decimal|float|integer")}`,
       "i"
     ).exec(ttlText);
     const averageHeartRate = avgHRMatch ? parseFloat(avgHRMatch[1]) : null;
 
-    // Extract max heart rate
     const maxHRMatch = new RegExp(
       String.raw`fit:maxHeartRate\s+"${numLiteral}"${optType("integer")}`,
       "i"
     ).exec(ttlText);
     const maxHeartRate = maxHRMatch ? parseInt(maxHRMatch[1]) : null;
 
-    // Extract total distance
     const distMatch = new RegExp(
       String.raw`fit:totalDistance\s+"${numLiteral}"${optType("float|decimal")}`,
       "i"
     ).exec(ttlText);
     const totalDistance = distMatch ? parseFloat(distMatch[1]) : null;
 
-    // Extract total power output
     const powerMatch = new RegExp(
       String.raw`fit:totalPowerOutput\s+"${numLiteral}"${optType("float|decimal")}`,
       "i"
     ).exec(ttlText);
     const totalPowerOutput = powerMatch ? parseFloat(powerMatch[1]) : null;
 
-    // Extract timestamp (first trackpoint time or use current time)
     const timeMatch = /fit:timestamp\s+"([^"]+)"(?:\^\^xsd:dateTime)?/i.exec(ttlText);
     const timestamp = timeMatch ? timeMatch[1] : new Date().toISOString();
 
-    // Generate a title
     const title = `${activityType} - ${new Date(timestamp).toLocaleDateString()}`;
 
     return {
@@ -158,83 +157,87 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
   };
 
   const ptToSeconds = (pt) => {
-  if (!pt) return null;
-  // supports PT#H#M#S (any subset)
-  const h = +(/(\d+)H/i.exec(pt)?.[1] ?? 0);
-  const m = +(/(\d+)M/i.exec(pt)?.[1] ?? 0);
-  const s = +(/(\d+)S/i.exec(pt)?.[1] ?? 0);
-  return h * 3600 + m * 60 + s;
-};
+    if (!pt) return null;
+    const h = +(/(\d+)H/i.exec(pt)?.[1] ?? 0);
+    const m = +(/(\d+)M/i.exec(pt)?.[1] ?? 0);
+    const s = +(/(\d+)S/i.exec(pt)?.[1] ?? 0);
+    return h * 3600 + m * 60 + s;
+  };
 
-
- const uploadToPod = async (ttlText, filename) => {
-  if (!podUrl || !webId || !solidFetch) {
-    console.log('Pod authentication not available, skipping upload');
-    return;
-  }
-
-  setUploadingToPod(true);
-  setPodUploadStatus('Uploading to Pod...');
-
-  try {
-    const metadata = extractActivityMetadata(ttlText, filename);
-
-    // 1) Upload TTL to /private/fitness/
-    const result = await PodStorage.uploadActivity(
-      podUrl,
-      webId,
-      ttlText,
-      metadata,
-      solidFetch
-    );
-
-    setPodUploadStatus(`✓ Uploaded to Pod: ${result.filename}`);
-    console.log('Successfully uploaded to Pod:', result);
-
-    // 2) Append to /private/fitness/index.ttl  (Bullet 3)
-    const durationSeconds = ptToSeconds(metadata.duration);
-    await updateIndexWithActivity({
-      fetch: solidFetch,
-      podUrl,                              // e.g. https://<user>.pod.inrupt.com
-      activityFileUrl: result.url,         // full URL returned by upload
-      meta: {
-        activityType: metadata.type,       // "Running", "Cycling", etc.
-        title: metadata.title,
-        creator: webId,                    // your WebID
-        created: metadata.timestamp || new Date().toISOString(),
-        modified: new Date().toISOString(),
-        totalDistance: metadata.totalDistance ?? undefined,
-        durationSeconds: durationSeconds ?? undefined,
-        avgHeartRate: metadata.averageHeartRate ?? undefined,
-      },
-    });
-
-    setPodUploadStatus('✓ Index updated (index.ttl)');
-
-    // Notify parent to refresh activity list
-    if (onTurtleReady) {
-      onTurtleReady({
-        ttlBlobUrl: ttlURL,
-        ttlName: ttlName,
-        podUploaded: true,
-        podUrl: result.url
-      });
+  const uploadToPod = async (ttlText, filename) => {
+    if (!podUrl || !webId || !solidFetch) {
+      console.log('Pod authentication not available, skipping upload');
+      return;
     }
-  } catch (error) {
-    console.error('Error uploading to Pod:', error);
-    const errorMessage = error.message || 'Unknown error';
-    setPodUploadStatus(`✗ Pod upload/index update failed: ${errorMessage}`);
 
-    if (onPodError) onPodError(errorMessage);
-  } finally {
-    setUploadingToPod(false);
-  }
-};
+    setUploadingToPod(true);
+    setPodUploadStatus('Uploading to Pod...');
 
+    try {
+      const metadata = extractActivityMetadata(ttlText, filename);
 
+      console.log('📤 Starting Pod upload...', { filename, metadata });
 
+      // 1) Upload TTL to /private/fitness/
+      const result = await PodStorage.uploadActivity(
+        podUrl,
+        webId,
+        ttlText,
+        metadata,
+        solidFetch
+      );
 
-  // Build ~27 sample markers with optional metadata for popups
+      setPodUploadStatus(`✓ Uploaded to Pod: ${result.filename}`);
+      console.log('✅ Successfully uploaded to Pod:', result);
+
+      // 2) Append to /private/fitness/index.ttl
+      const durationSeconds = ptToSeconds(metadata.duration);
+      await updateIndexWithActivity({
+        fetch: solidFetch,
+        podUrl,
+        activityFileUrl: result.url,
+        meta: {
+          activityType: metadata.type,
+          title: metadata.title,
+          creator: webId,
+          created: metadata.timestamp || new Date().toISOString(),
+          modified: new Date().toISOString(),
+          totalDistance: metadata.totalDistance ?? undefined,
+          durationSeconds: durationSeconds ?? undefined,
+          avgHeartRate: metadata.averageHeartRate ?? undefined,
+        },
+      });
+
+      setPodUploadStatus('✓ Index updated (index.ttl)');
+      console.log('✅ Index.ttl updated successfully');
+
+      // 🔥 CRITICAL: Call onPodSuccess callback to trigger refresh
+      if (onPodSuccess) {
+        console.log('🔄 Calling onPodSuccess to trigger insights refresh');
+        onPodSuccess();
+      }
+
+      // Notify parent with TTL details
+      if (onTurtleReady) {
+        onTurtleReady({
+          ttlBlobUrl: ttlURL,
+          ttlName: ttlName,
+          podUploaded: true,
+          podUrl: result.url
+        });
+      }
+
+    } catch (error) {
+      console.error('❌ Error uploading to Pod:', error);
+      const errorMessage = error.message || 'Unknown error';
+      setPodUploadStatus(`✗ Pod upload/index update failed: ${errorMessage}`);
+
+      if (onPodError) onPodError(errorMessage);
+    } finally {
+      setUploadingToPod(false);
+    }
+  };
+
   const buildSamples = (points, ttlText) => {
     if (!points?.length) return [];
 
@@ -267,7 +270,6 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
     return list;
   };
 
-  // ---------- UI handlers ----------
   const resetAll = () => {
     setBusy(false);
     onBusyChange?.(false);
@@ -477,8 +479,6 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
             <span className="status-text">{podUploadStatus || 'Uploading to Pod...'}</span>
           </div>
         )}
-
-
       </div>
     </section>
   );
