@@ -1,8 +1,8 @@
 // src/services/Activities.js
 import { getFile } from "@inrupt/solid-client";
-import { Parser, DataFactory } from "n3";
-
-const { namedNode, literal } = DataFactory;
+//import { Parser, DataFactory } from "n3";
+import { Parser } from "n3";
+//const { namedNode, literal } = DataFactory;
 
 const DCT = "http://purl.org/dc/terms/";
 const LDP = "http://www.w3.org/ns/ldp#";
