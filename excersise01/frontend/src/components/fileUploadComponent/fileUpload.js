@@ -14,6 +14,7 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
   const [ttlName, setTtlName] = useState("");
   const [uploadingToPod, setUploadingToPod] = useState(false);
   const [podUploadStatus, setPodUploadStatus] = useState(null);
+  const [hasUploadedToPod, setHasUploadedToPod] = useState(false);
 
   const API = (process.env.REACT_APP_API_URL || "http://localhost:3001").replace(/\/+$/, "");
 
@@ -173,7 +174,7 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
         metadata,
         solidFetch
       );
-
+      setHasUploadedToPod(true);
       setPodUploadStatus(`✓ Uploaded to Pod: ${result.filename}`);
       console.log('Successfully uploaded to Pod:', result);
 
@@ -246,6 +247,8 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
     setPodUploadStatus(null);
     onConverted?.("");
     onMapData?.({ gps: [], samples: [], stats: {} });
+    setHasUploadedToPod(false);
+
   };
 
   const openPicker = useCallback(() => {
@@ -261,7 +264,7 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
       alert("Please choose a .tcx");
       return;
     }
-
+    setHasUploadedToPod(false);
     setFile(pickedFile);
     setFileName(pickedFile.name);
     setBusy(true);
@@ -412,7 +415,7 @@ const FileUpload = ({ onConverted, onBusyChange, onTurtleReady, onMapData, onPod
             accept=".tcx"
             style={{ display: "none" }}
             onChange={handleFileChange}
-            onInput={handleFileChange}
+
           />
         </div>
 
