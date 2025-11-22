@@ -19,12 +19,18 @@ export function buildIndexUrl(podUrl) {
  * Each item: { id, url, type, title, createdAt, totalDistance, durationSeconds, avgHeartRate }
  */
 export async function listActivitiesFromIndex({ fetch, podUrl }) {
+
+  console.log("[DEBUG] listActivitiesFromIndex podUrl:", podUrl);
+
   const indexUrl = buildIndexUrl(podUrl);
+  console.log("[DEBUG] listActivitiesFromIndex indexUrl:", indexUrl);
+
   let ttl = "";
   try {
     const file = await getFile(indexUrl, { fetch });
     ttl = await file.text();
     console.log("[Activities] Fetched index.ttl, length:", ttl.length);
+
   } catch (e) {
     console.error("[Activities] Failed to fetch index:", e);
     return [];
@@ -43,6 +49,9 @@ export async function listActivitiesFromIndex({ fetch, podUrl }) {
     }
   }
 
+  console.log("[DEBUG] total contains URLs found:", activityUrls.size);
+  console.log("[DEBUG] contains URLs array:", Array.from(activityUrls));
+
   // Second pass: collect properties for those activities
   const bySubject = new Map();
   for (const url of activityUrls) {
@@ -53,9 +62,9 @@ export async function listActivitiesFromIndex({ fetch, podUrl }) {
     const s = q.subject.value;
     const p = q.predicate.value;
     const o = q.object;
-    
+
     const entry = bySubject.get(s);
-    if (!entry) continue; // Skip if not an activity we're tracking
+    if (!entry) continue;
 
     switch (p) {
       case `${RDF}type`:
@@ -63,21 +72,27 @@ export async function listActivitiesFromIndex({ fetch, podUrl }) {
           entry.type = o.value.slice(FIT.length);
         }
         break;
+
       case `${DCT}title`:
-        entry.title = o.termType === "Literal" ? o.value : entry.title;
+        if (o.termType === "Literal") entry.title = o.value;
         break;
+
       case `${DCT}created`:
-        entry.createdAt = o.termType === "Literal" ? o.value : entry.createdAt;
+        if (o.termType === "Literal") entry.createdAt = o.value;
         break;
+
       case `${FIT}totalDistance`:
-        entry.totalDistance = o.termType === "Literal" ? Number(o.value) : entry.totalDistance;
+        if (o.termType === "Literal") entry.totalDistance = Number(o.value);
         break;
+
       case `${FIT}duration`:
         entry.durationSeconds = durationLiteralToSeconds(o);
         break;
+
       case `${FIT}averageHeartRate`:
-        entry.avgHeartRate = o.termType === "Literal" ? Number(o.value) : entry.avgHeartRate;
+        if (o.termType === "Literal") entry.avgHeartRate = Number(o.value);
         break;
+
       default:
         break;
     }
@@ -107,6 +122,7 @@ export async function listActivitiesFromIndex({ fetch, podUrl }) {
   console.log("[Activities] Final list:", list);
   return list;
 }
+
 
 function durationLiteralToSeconds(obj) {
   // obj is a literal like "PT25M"^^xsd:duration or just "PT25M"
