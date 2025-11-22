@@ -7,10 +7,12 @@ import TurtleDisplay from "./components/TurtleDisplay/TurtleDisplay";
 import MapView from "./components/MapView/MapView";
 import Login from "./components/loginComponent/login";
 import PodStorage from "./services/PodStorage";
-// components for insights page
 import RecentActivities from "./components/RecentActivities/RecentActivities";
 import Dashboard from "./components/Dashboard/Dashboard";
 import { logout } from "@inrupt/solid-client-authn-browser";
+import { addFriend, getFriends } from "./services/Friends";
+import FriendsPanel from "./components/FriendsPanel/FriendsPanel";
+
 import {
   handleIncomingRedirect,
   getDefaultSession,
@@ -78,6 +80,7 @@ export default function App() {
           const url = await PodStorage.getPodUrl(session.info.webId, session.fetch);
           setPodUrl(url);
           console.log("Pod URL:", url);
+
         } catch (error) {
           console.error("Error getting Pod URL:", error);
         }
@@ -96,15 +99,31 @@ export default function App() {
   async function handleLogout() {
     try {
       console.log("Logging out from Solid...");
-      await logout();
-      resetVariables();
-      window.history.replaceState({}, document.title, window.location.pathname);
-      console.log("Logout complete.");
+      await logout(); // ends Solid session for your app
     } catch (error) {
       console.error("Logout error:", error);
-      resetVariables();
     }
+
+    // ✅ Clear Solid/OIDC leftovers so the app doesn't restore session silently
+    const keysToRemove = Object.keys(localStorage).filter(
+      (k) =>
+        k.startsWith("oidc.") ||
+        k.includes("solid") ||
+        k.includes("inrupt") ||
+        k.includes("session")
+    );
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+    sessionStorage.clear();
+
+    // ✅ Reset your React state
+    resetVariables();
+
+    // ✅ Remove auth params + force clean reload
+    window.history.replaceState({}, document.title, window.location.pathname);
+    window.location.hash = "#/upload";
+    window.location.reload();
   }
+
 
   function resetVariables() {
     setLogInStatus("000");
@@ -202,7 +221,16 @@ export default function App() {
           </div>
 
           {/* INSIGHTS PAGE */}
-          <div style={{ display: route === "#/insights" ? "block" : "none" }}>
+          <div
+            style={{
+              display: route === "#/insights" ? "block" : "none",
+              backgroundColor: "#000000",    // 🔹 black background
+              minHeight: "100vh",            // 🔹 fill full screen height
+              paddingBottom: "20px",         // optional: some bottom space
+            }}
+          >
+
+
             {/* Dashboard at top */}
             <div style={{ padding: "20px", maxWidth: "1600px", margin: "0 auto" }}>
               <Dashboard 
@@ -211,6 +239,15 @@ export default function App() {
                 refreshKey={insightsRefreshKey}
               />
             </div>
+
+            <div style={{ padding: "0 20px 20px 20px", maxWidth: "1600px", margin: "0 auto" }}>
+              <FriendsPanel
+                webId={webId}
+                podUrl={podUrl}
+                solidFetch={solidFetch}
+              />
+            </div>
+
 
             {/* Recent Activities full width below */}
             <div style={{ padding: "20px", maxWidth: "1600px", margin: "0 auto" }}>
