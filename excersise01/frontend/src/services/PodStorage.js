@@ -234,108 +234,121 @@ class PodStorageService {
    * Update or create the index.ttl file
    */
   async updateIndex(podUrl, webId, activityFilename, activityMetadata, fetch) {
-    const indexUrl = `${podUrl}${this.indexPath}`;
+      const indexUrl = `${podUrl}${this.indexPath}`;
 
-    try {
-      let indexDataset;
-      let containerThing;
-
-      // Try to load existing index
       try {
-        indexDataset = await getSolidDataset(indexUrl, { fetch });
-        containerThing = getThing(indexDataset, `${indexUrl}#`);
+        let indexDataset;
+        let containerThing;
+
+        // Try to load existing index
+        try {
+          indexDataset = await getSolidDataset(indexUrl, { fetch });
+          containerThing = getThing(indexDataset, `${indexUrl}#`);
+        } catch (error) {
+          // Create new index if it doesn't exist
+          console.log('Creating new index file');
+          indexDataset = createSolidDataset();
+          containerThing = null;
+        }
+
+        // -------- Container (#) description --------
+        let containerBuilder = containerThing
+          ? buildThing(containerThing)
+          : buildThing(createThing({ name: '' }))
+              .addUrl(RDF.type, LDP.BasicContainer)
+              .addStringNoLocale(DCTERMS.title, 'Fitness Activity Data')
+              .addUrl(DCTERMS.creator, webId)
+              .addDatetime(DCTERMS.created, new Date());
+
+        // URL of the activity file – we use this both in ldp:contains
+        // and as the subject for the metadata triples
+        const activityFileUrl = `${podUrl}${this.fitnessPath}${activityFilename}`;
+
+        // Add reference to the new activity file
+        containerBuilder = containerBuilder.addUrl(LDP.contains, activityFileUrl);
+
+        containerThing = containerBuilder.build();
+        indexDataset = setThing(indexDataset, containerThing);
+
+        // -------- Activity metadata: use the file URL as subject --------
+        let activityBuilder = buildThing(createThing({ url: activityFileUrl }));
+
+        const activityTypeUrl = `${FITNESS_VOCAB}${activityMetadata.type || 'Activity'}`;
+        activityBuilder = activityBuilder.addUrl(RDF.type, activityTypeUrl);
+
+        // dct:title (e.g. "Running - 14/04/2024")
+        if (activityMetadata.title) {
+          activityBuilder = activityBuilder.addStringNoLocale(
+            DCTERMS.title,
+            activityMetadata.title
+          );
+        }
+
+        // dct:created = workout timestamp if we have it
+        if (activityMetadata.timestamp) {
+          activityBuilder = activityBuilder.addDatetime(
+            DCTERMS.created,
+            new Date(activityMetadata.timestamp)
+          );
+        }
+
+        // dct:modified = "now"
+        activityBuilder = activityBuilder.addDatetime(DCTERMS.modified, new Date());
+
+        // dct:creator = the user’s WebID (semantically same as "c:me")
+        activityBuilder = activityBuilder.addUrl(DCTERMS.creator, webId);
+
+        // fit:duration as ISO 8601 string (PT1H47M32S)
+        if (activityMetadata.duration) {
+          activityBuilder = activityBuilder.addStringNoLocale(
+            `${FITNESS_VOCAB}duration`,
+            activityMetadata.duration
+          );
+        }
+
+        // fit:totalDistance as string literal
+        if (activityMetadata.totalDistance != null) {
+          activityBuilder = activityBuilder.addStringNoLocale(
+            `${FITNESS_VOCAB}totalDistance`,
+            String(activityMetadata.totalDistance)
+          );
+        }
+
+        // fit:averageHeartRate as string literal
+        if (activityMetadata.averageHeartRate != null) {
+          activityBuilder = activityBuilder.addStringNoLocale(
+            `${FITNESS_VOCAB}averageHeartRate`,
+            String(activityMetadata.averageHeartRate)
+          );
+        }
+
+        // Optional: keep max HR & total power if you like
+        if (activityMetadata.maxHeartRate != null) {
+          activityBuilder = activityBuilder.addInteger(
+            `${FITNESS_VOCAB}maxHeartRate`,
+            activityMetadata.maxHeartRate
+          );
+        }
+
+        if (activityMetadata.totalPowerOutput != null) {
+          activityBuilder = activityBuilder.addStringNoLocale(
+            `${FITNESS_VOCAB}totalPowerOutput`,
+            String(activityMetadata.totalPowerOutput)
+          );
+        }
+
+        // IMPORTANT: do NOT add fit:activityFile any more
+
+        const activityThing = activityBuilder.build();
+        indexDataset = setThing(indexDataset, activityThing);
+
+        await saveSolidDatasetAt(indexUrl, indexDataset, { fetch });
+        console.log('Index updated successfully');
       } catch (error) {
-        // Create new index if it doesn't exist
-        console.log('Creating new index file');
-        indexDataset = createSolidDataset();
-        containerThing = null;
+        console.error('Error updating index:', error);
+        throw error;
       }
-
-      // Build the container thing
-      let containerBuilder = containerThing
-        ? buildThing(containerThing)
-        : buildThing(createThing({ name: '' }))
-          .addUrl(RDF.type, LDP.BasicContainer)
-          .addStringNoLocale(DCTERMS.title, 'Fitness Activity Data')
-          .addUrl(DCTERMS.creator, webId)
-          .addDatetime(DCTERMS.created, new Date());
-
-      // Add reference to the new activity file
-      const activityFileUrl = `${podUrl}${this.fitnessPath}${activityFilename}`;
-      containerBuilder = containerBuilder.addUrl(LDP.contains, activityFileUrl);
-
-      containerThing = containerBuilder.build();
-      indexDataset = setThing(indexDataset, containerThing);
-
-      // Build the activity metadata thing
-      const activityThingUrl = `${indexUrl}#${activityFilename.replace('.ttl', '')}`;
-      let activityBuilder = buildThing(createThing({ url: activityThingUrl }));
-
-      // Add activity type
-      const activityTypeUrl = `${FITNESS_VOCAB}${activityMetadata.type || 'Activity'}`;
-      activityBuilder = activityBuilder.addUrl(RDF.type, activityTypeUrl);
-
-      // Add metadata
-      if (activityMetadata.title) {
-        activityBuilder = activityBuilder.addStringNoLocale(DCTERMS.title, activityMetadata.title);
-      }
-
-      activityBuilder = activityBuilder.addDatetime(DCTERMS.created, new Date(activityMetadata.timestamp || new Date()));
-
-      // Add activity-specific data
-      if (activityMetadata.duration) {
-        activityBuilder = activityBuilder.addStringNoLocale(
-          `${FITNESS_VOCAB}duration`,
-          activityMetadata.duration
-        );
-      }
-
-      if (activityMetadata.totalDistance) {
-        activityBuilder = activityBuilder.addDecimal(
-          `${FITNESS_VOCAB}totalDistance`,
-          activityMetadata.totalDistance
-        );
-      }
-
-      if (activityMetadata.averageHeartRate) {
-        activityBuilder = activityBuilder.addDecimal(
-          `${FITNESS_VOCAB}averageHeartRate`,
-          activityMetadata.averageHeartRate
-        );
-      }
-
-      if (activityMetadata.maxHeartRate) {
-        activityBuilder = activityBuilder.addInteger(
-          `${FITNESS_VOCAB}maxHeartRate`,
-          activityMetadata.maxHeartRate
-        );
-      }
-
-      if (activityMetadata.totalPowerOutput) {
-        activityBuilder = activityBuilder.addDecimal(
-          `${FITNESS_VOCAB}totalPowerOutput`,
-          activityMetadata.totalPowerOutput
-        );
-      }
-
-      // Add link to the actual file
-      activityBuilder = activityBuilder.addUrl(
-        `${FITNESS_VOCAB}activityFile`,
-        activityFileUrl
-      );
-
-      const activityThing = activityBuilder.build();
-      indexDataset = setThing(indexDataset, activityThing);
-
-      // Save the index
-      await saveSolidDatasetAt(indexUrl, indexDataset, { fetch });
-      console.log('Index updated successfully');
-
-    } catch (error) {
-      console.error('Error updating index:', error);
-      throw error;
     }
-  }
 
   /**
    * Get list of activities from the index
