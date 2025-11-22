@@ -9,6 +9,7 @@ const RDF  = $rdf.Namespace("http://www.w3.org/1999/02/22-rdf-syntax-ns#");
 const FIT  = $rdf.Namespace("http://example.org/fitness#");
 const FOAF = $rdf.Namespace("http://xmlns.com/foaf/0.1/");
 const XSD  = $rdf.Namespace("http://www.w3.org/2001/XMLSchema#");
+const DC   = $rdf.Namespace("http://purl.org/dc/terms/");
 
 const litInt     = (n) => $rdf.literal(String(n), undefined, XSD("integer"));
 
@@ -24,7 +25,7 @@ let g;
 
 
 function resetVariables(){
-  
+
   acNo = 1;
   lapNo = 1;
   trackNo = 1;
@@ -38,9 +39,9 @@ function resetVariables(){
     rdf:  "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
     fit:  "http://example.org/fitness#",
     foaf: "http://xmlns.com/foaf/0.1/",
-    xsd:  "http://www.w3.org/2001/XMLSchema#"
+    xsd:  "http://www.w3.org/2001/XMLSchema#",
+    dc:   "http://purl.org/dc/terms/",
   };
-
 }
 
 //manually adds missing prefixes
@@ -49,7 +50,8 @@ function ensurePrefixes(ttlText) {
     rdf:  "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
     fit:  "http://example.org/fitness#",
     foaf: "http://xmlns.com/foaf/0.1/",
-    xsd:  "http://www.w3.org/2001/XMLSchema#"
+    xsd:  "http://www.w3.org/2001/XMLSchema#",
+    dc:   "http://purl.org/dc/terms/",
   };
 
   for (const [prefix, uri] of Object.entries(prefixes)) {
@@ -81,14 +83,14 @@ async function convertTcxToTtl(tcxText) {
   }
 
   //method 1
-  
+
   let ttlText = $rdf.serialize(
-    undefined,  // base 
+    undefined,  // base
     g,          // graph
     undefined,  // base URI
     "text/turtle"
   );
-  
+
   /*
 
   //method 2
@@ -118,9 +120,9 @@ async function convertTcxToTtl(tcxText) {
   .replace(/(fit:timestamp\s+)"([^"]+)"/g, `$1"$2"^^xsd:dateTime`);
 
   ttlText = ensurePrefixes(ttlText);
-  
+
   return ttlText;
-  
+
 }
 
 
@@ -128,12 +130,34 @@ async function convertTcxToTtl(tcxText) {
 function handleActivity(activity){
 
   const sport = activity.$?.Sport || "Activity";
+  const activityNode = FIT("ac" + acNo);
 
   //add activity instance creation statement
-  g.add(FIT("ac" + acNo), RDF("type"), FIT(sport));
+  g.add(activityNode, RDF("type"), FIT(sport));
   //handle person
-  g.add(FIT("ac" + acNo), FIT("performedBy"),  FOAF("athlete1"));
-  //extract data for the activity
+  g.add(activityNode, FIT("performedBy"), FOAF("athlete1"));
+
+  // ---------- NEW: DC metadata ----------
+  // In TCX, <Id> of the Activity is usually the start time
+  const activityId = activity.Id?.[0]; // e.g. "2024-04-14T07:36:13.000Z"
+
+  // Title like "Running activity on 2024-04-14"
+  const title = activityId
+    ? `${sport} activity on ${activityId.substring(0, 10)}`
+    : `${sport} activity`;
+
+  // dc:title as a simple string
+  g.add(activityNode, DC("title"), $rdf.literal(title));
+
+  // dc:created as xsd:dateTime (if we have a timestamp)
+  if (activityId) {
+    g.add(
+      activityNode,
+      DC("created"),
+      $rdf.literal(activityId, undefined, XSD("dateTime"))
+    );
+  }
+  // ---------- END DC metadata ----------
 
   console.log("Before average heart Rate");
   extractAverageHeartRate(activity);
@@ -151,12 +175,11 @@ function handleActivity(activity){
   extractTotalPowerOutput(activity);
 
   console.log("Before all trackpoints");
-  //creating the device
   extractAllTrackPoints(activity);
 
   acNo++;
-
 }
+
 
 function extractAllTrackPoints(activity){
   console.log("Before get trackpoints");
@@ -228,11 +251,11 @@ function extractSensorData(trackpoint){
   g.add(FIT("sd" + sensorDataNo) , FIT("heartRate"), litInt(heartRate));
 
   console.log("before poweroutput");
-  //handling PowerOutput 
+  //handling PowerOutput
   const powerOutput = Number(trackpoint.Extensions[0]?.['ns3:TPX'][0]?.['ns3:Watts'][0]);
   object = $rdf.literal(String(powerOutput),undefined,XSD("float"));
   g.add(FIT("sd" + sensorDataNo) , FIT("powerOutput"), object);
-  
+
 
   sensorDataNo++;
 }
@@ -284,16 +307,16 @@ function extractAverageHeartRate(activity){
 
   })
 
-  
+
   console.log("before avgheartrates forloop");
   let totalBeats = 0
   let totalTime = 0;
   for(let i = 0; i<avgHeartRates.length; i++){
     totalBeats += times[i]*avgHeartRates[i];
-    totalTime += times[i]; 
+    totalTime += times[i];
   }
 
-  avgHeartRate = totalBeats/totalTime;
+  const avgHeartRate = totalBeats/totalTime;
 
   const subject = FIT("ac" + acNo);
   const predicate = FIT("averageHeartRate");
@@ -330,7 +353,7 @@ function toXsdDuration(seconds) {
 }
 
 function extractTotalDistance(activity){
-  
+
   const laps = activity?.Lap;
 
   let totalDistance = 0;
@@ -431,3 +454,4 @@ function wattsFromTp(tp) {
 }
 
 module.exports = { convertTcxToTtl };
+
