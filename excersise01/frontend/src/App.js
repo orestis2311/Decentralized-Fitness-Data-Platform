@@ -11,9 +11,10 @@ import RecentActivities from "./components/RecentActivities/RecentActivities";
 import Dashboard from "./components/Dashboard/Dashboard";
 // Friends page
 import FriendsPanel from "./components/FriendsPanel/FriendsPanel";
+import FriendActivitiesDashboard from "./components/FriendActivitiesDashboard/FriendActivitiesDashboard";
 import { logout } from "@inrupt/solid-client-authn-browser";
 import { addFriend, getFriends } from "./services/Friends";
-import FriendActivitiesDashboard from "./components/FriendActivitiesDashboard/FriendActivitiesDashboard";
+
 
 
 
@@ -278,6 +279,14 @@ export default function App() {
                 podUrl={podUrl}
                 solidFetch={solidFetch}
               />
+
+              {/* Friends' Activities Dashboard */}
+              <FriendActivitiesDashboard
+                webId={webId}
+                podUrl={podUrl}
+                solidFetch={solidFetch}
+              />
+              
             </div>
           </div>
         </div>
