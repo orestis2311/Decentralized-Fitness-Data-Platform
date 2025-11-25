@@ -280,13 +280,13 @@ export default function App() {
                 solidFetch={solidFetch}
               />
 
-              {/* Friends' Activities Dashboard */}
+              {/* Friends Activities Dashboard */}
               <FriendActivitiesDashboard
                 webId={webId}
                 podUrl={podUrl}
                 solidFetch={solidFetch}
               />
-              
+
             </div>
           </div>
         </div>
