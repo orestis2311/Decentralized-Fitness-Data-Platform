@@ -13,6 +13,9 @@ import Dashboard from "./components/Dashboard/Dashboard";
 import FriendsPanel from "./components/FriendsPanel/FriendsPanel";
 import { logout } from "@inrupt/solid-client-authn-browser";
 import { addFriend, getFriends } from "./services/Friends";
+import FriendActivitiesDashboard from "./components/FriendActivitiesDashboard/FriendActivitiesDashboard";
+
+
 
 import {
   handleIncomingRedirect,
