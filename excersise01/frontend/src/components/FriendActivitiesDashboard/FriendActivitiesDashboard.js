@@ -116,6 +116,10 @@ export default function FriendActivitiesDashboard({ webId, podUrl, solidFetch })
       const hostname = url.hostname;
       const hostParts = hostname.split(".");
 
+      //if subdomain exists and its not 'www', use it as the name
+      if (hostParts.length > 2 && hostParts[0] !== "www") {
+        return hostParts[0];
+      }
 
       //for path based Pods (solidcommunity.net/users/bob/)
       const pathParts = url.pathname.split("/").filter((p) => p);
