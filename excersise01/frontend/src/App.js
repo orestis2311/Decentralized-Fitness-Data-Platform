@@ -16,6 +16,7 @@ import FriendActivitiesDashboard from "./components/FriendActivitiesDashboard/Fr
 import Achievements from "./components/AchievementsTab/Achievements";
 import { logout } from "@inrupt/solid-client-authn-browser";
 import { addFriend, getFriends } from "./services/Friends";
+import './services/NotificationStyles.css';
 
 
 

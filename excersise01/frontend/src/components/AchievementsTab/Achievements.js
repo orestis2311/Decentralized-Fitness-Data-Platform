@@ -5,13 +5,13 @@ import {
   ACHIEVEMENT_DEFINITIONS,
   calculateUnlockedAchievements,
   filterActivitiesByMonth,
-  filterActivitiesByYear,
   calculateTotalDistance,
   calculateTotalDuration
 } from '../../services/Achievements';
 import {
   updateAchievements,
 } from '../../services/AchievementsStorage';
+import { showAchievementNotification } from '../../services/NotificationService';
 
 export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) {
   const [activities, setActivities] = useState([]);
@@ -34,7 +34,8 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
       try {
         setLoading(true);
         setError(null);
-        //Load activities from index
+        
+        // Load activities from index
         const activitiesList = await listActivitiesFromIndex({
           fetch: solidFetch,
           podUrl: podUrl
@@ -42,15 +43,25 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
 
         setActivities(activitiesList);
 
-        //save achievements
+        // Update achievements and detect newly unlocked ones
         const userId = podUrl.replace(/\/$/, '') + '/profile/card#me';
-        await updateAchievements(
+        const result = await updateAchievements(
           podUrl,
           userId,
           activitiesList,
           calculateUnlockedAchievements,
           solidFetch
         );
+
+        // Show notifications for newly unlocked achievements
+        if (result.newlyUnlocked && result.newlyUnlocked.length > 0) {
+          // Show notifications with a delay between each
+          result.newlyUnlocked.forEach((achievement, index) => {
+            setTimeout(() => {
+              showAchievementNotification(achievement);
+            }, index * 500); // 500ms delay between notifications
+          });
+        }
       } catch (err) {
         console.error('Error loading achievements:', err);
         setError(err.message || 'Failed to load achievements');
@@ -61,19 +72,13 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
     loadData();
   }, [podUrl, solidFetch, refreshKey, webId]);
 
-
-
-
-
   // Filter activities by month 
   const filteredActivities = useMemo(() => {
-    if (filterByMonth){
+    if (filterByMonth) {
       return filterActivitiesByMonth(activities, selectedYear, selectedMonth);
     }
     return activities;
   }, [activities, filterByMonth, selectedYear, selectedMonth]);
-
-
 
   // Calculate total distance and duration for the filtered time 
   const totals = useMemo(() => {
@@ -85,9 +90,6 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
       duration: (totalDuration / 3600).toFixed(2) 
     };
   }, [filteredActivities]);
-
-
-
 
   // Calculate achievements with progress (based on all activities)
   const achievementsWithProgress = useMemo(() => {
@@ -105,12 +107,12 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
       const progress = achievement.getProgress(activities);
 
       const unlockedInfo = unlockedById.get(achievement.id);
-      const unlockedAt = unlockedInfo ? unlockedInfo.unlockedAt:null;
+      const unlockedAt = unlockedInfo ? unlockedInfo.unlockedAt : null;
 
       let progressPercentage = 0;
-      if (achievement.target > 0){
-        progressPercentage = (progress/achievement.target)*100;
-        if (progressPercentage >100){
+      if (achievement.target > 0) {
+        progressPercentage = (progress / achievement.target) * 100;
+        if (progressPercentage > 100) {
           progressPercentage = 100;
         }
       }
@@ -124,28 +126,22 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
       });
     }
 
-  return result;
-}, [activities]);
-
-
+    return result;
+  }, [activities]);
 
   // Get available years 
   const availableYears = useMemo(() => {
     const startYear = 2016;
     const currentYear = new Date().getFullYear();
 
-    const years=[];
-    for (let year = currentYear; year >= startYear; year--){
+    const years = [];
+    for (let year = currentYear; year >= startYear; year--) {
       years.push(year);
     }
 
     return years;
   }, []);
 
-
-
-
-  
   if (loading) {
     return <div className="achievements-container">Loading achievements...</div>;
   }
@@ -163,7 +159,7 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
       {/* Header */}
       <div className="achievements-header">
         <h1> Your Progress </h1>
-        <p>Milestones you’ve reached and goals ahead</p>
+        <p>Milestones you've reached and goals ahead</p>
       </div>
 
       {/* Month Filter */}

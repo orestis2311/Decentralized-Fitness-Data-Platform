@@ -126,64 +126,65 @@ export const ACHIEVEMENT_DEFINITIONS = [
 
 
 
-  {
-    id: '100km_month',
-    title: '100km Month',
-    description: '100km in one month.',
-    category: ACHIEVEMENT_CATEGORIES.DISTANCE,
-    icon: '💯',
-    target: 100, 
-    unit: 'km',
+ {
+  id: '100km_month',
+  title: '100km Month',
+  description: '100km in one month.',
+  category: ACHIEVEMENT_CATEGORIES.DISTANCE,
+  icon: '💯',
+  target: 100000, // ✅ 100km in meters
+  unit: 'km',
 
-    checkCriteria: (activities) => {
-      const distancePerMonth = {};
+  checkCriteria: (activities) => {
+    const distancePerMonth = {};
 
-      for (const activity of activities) {
-        const distance = activity.distanceMeters || 0;
-        const date = new Date(activity.createdAt);
-        const year = date.getFullYear();
-        const month = date.getMonth() + 1; 
-        const monthKey = `${year}-${month}`;
+    for (const activity of activities) {
+      const distance = activity.distanceMeters || 0;
+      const date = new Date(activity.createdAt);
+      const year = date.getFullYear();
+      const month = date.getMonth() + 1; 
+      const monthKey = `${year}-${month}`;
 
-        if (!distancePerMonth[monthKey]){
-          distancePerMonth[monthKey] = 0;
-        }
-        distancePerMonth[monthKey] += distance;
+      if (!distancePerMonth[monthKey]){
+        distancePerMonth[monthKey] = 0;
       }
-      for (const monthKey in distancePerMonth) {
-        if (distancePerMonth[monthKey] >= 100){
-          return true;
-        }
-      }
-      return false;
-    },
-
-
-    getProgress: (activities) => {
-      const distancePerMonth = {};
-
-      for (const activity of activities) {
-        const distance = activity.distanceMeters || 0;
-        const date = new Date(activity.createdAt);
-        const year = date.getFullYear();
-        const month = date.getMonth() + 1;
-        const monthKey = `${year}-${month}`;
-
-        if (!distancePerMonth[monthKey]){
-          distancePerMonth[monthKey] = 0;
-        }
-        distancePerMonth[monthKey] += distance;
-      }
-      let highestMonthlyDistance = 0;
-      for (const monthKey in distancePerMonth){
-        if (distancePerMonth[monthKey] > highestMonthlyDistance){
-        highestMonthlyDistance = distancePerMonth[monthKey];
-        }
-      }
-      return Math.min(highestMonthlyDistance, 100);
+      distancePerMonth[monthKey] += distance;
     }
-
+    
+    for (const monthKey in distancePerMonth) {
+      if (distancePerMonth[monthKey] >= 100000) { // ✅ 100km = 100,000 meters
+        return true;
+      }
+    }
+    return false;
   },
+
+  getProgress: (activities) => {
+    const distancePerMonth = {};
+
+    for (const activity of activities) {
+      const distance = activity.distanceMeters || 0;
+      const date = new Date(activity.createdAt);
+      const year = date.getFullYear();
+      const month = date.getMonth() + 1;
+      const monthKey = `${year}-${month}`;
+
+      if (!distancePerMonth[monthKey]){
+        distancePerMonth[monthKey] = 0;
+      }
+      distancePerMonth[monthKey] += distance;
+    }
+    
+    let highestMonthlyDistance = 0;
+    for (const monthKey in distancePerMonth){
+      if (distancePerMonth[monthKey] > highestMonthlyDistance){
+        highestMonthlyDistance = distancePerMonth[monthKey];
+      }
+    }
+    // Return in meters, will be converted to km for display
+    return Math.min(highestMonthlyDistance, 100000);
+  }
+},
 
 
   {
