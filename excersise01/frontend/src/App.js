@@ -25,6 +25,7 @@ import {
   handleIncomingRedirect,
   getDefaultSession,
 } from "@inrupt/solid-client-authn-browser";
+import Leaderboard from "./components/LeaderboardTab/Leaderboard";
 
 
 
@@ -189,6 +190,13 @@ export default function App() {
               Achievements
             </button>
 
+            <button
+              onClick={() => (window.location.hash = "#/leaderboard")}
+              className={route === "#/leaderboard" ? "active" : ""}
+            >
+              Leaderboard
+            </button>
+
 
             <button onClick={handleLogout} className="logout-btn" style={{ marginLeft: "auto" }}>
               Logout
@@ -309,6 +317,19 @@ export default function App() {
               refreshKey={insightsRefreshKey}
               webId={webId}
             />
+          </div>
+
+
+          {/*Leaderboard Tab*/}
+          <div style = {{display:route.startsWith("#/leaderboard") ? "block" : "none"}}>
+            <Leaderboard
+                webId={webId}
+                podUrl={podUrl}
+                solidFetch={solidFetch}
+                refreshKey={insightsRefreshKey}
+
+            />
+
           </div>
         </div>
       )}

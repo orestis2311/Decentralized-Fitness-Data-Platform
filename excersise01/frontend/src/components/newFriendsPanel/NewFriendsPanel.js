@@ -26,6 +26,7 @@ export default function NewFriendsPanel({ webId, podUrl, solidFetch, refreshKey 
   const [friendActivities, setFriendActivities] = useState([]);
   const [activeFriendURL,setActiveFriendURL] = useState("");
 
+
   async function refreshFriends() {
   if (!podUrl || !solidFetch) return;
   setLoading(true);

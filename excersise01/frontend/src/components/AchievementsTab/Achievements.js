@@ -10,13 +10,33 @@ import {
 } from '../../services/Achievements';
 import {
   updateAchievements,
+  loadFriendAchievements,
 } from '../../services/AchievementsStorage';
+import { getFriends, getFriendPodUrl } from '../../services/Friends';
 import { showAchievementNotification } from '../../services/NotificationService';
+
+
+// Helper function to extract username from pod URL
+function extractNameFromUrl(url) {
+  try {
+    const urlObj = new URL(url);
+    // Extract subdomain (e.g., "testfriend01" from "testfriend01.datapod.igrant.io")
+    const hostname = urlObj.hostname;
+    const subdomain = hostname.split('.')[0];
+    return subdomain || 'Unknown Friend';
+  } catch (err) {
+    return 'Unknown Friend';
+  }
+}
 
 export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) {
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Friends' achievements state
+  const [friendsAchievements, setFriendsAchievements] = useState([]);
+  const [loadingFriends, setLoadingFriends] = useState(false);
 
   // Month filter state
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
@@ -34,8 +54,8 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
       try {
         setLoading(true);
         setError(null);
-        
-        // Load activities from index
+
+        //Load activities from index
         const activitiesList = await listActivitiesFromIndex({
           fetch: solidFetch,
           podUrl: podUrl
@@ -72,13 +92,84 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
     loadData();
   }, [podUrl, solidFetch, refreshKey, webId]);
 
+  // Load friends' achievements
+  useEffect(() => {
+    if (!podUrl || !solidFetch) {
+      return;
+    }
+
+    async function loadFriendsData() {
+      try {
+        setLoadingFriends(true);
+
+        // Get list of friends
+        const friendWebIds = await getFriends({ podUrl, fetch: solidFetch });
+        console.log('[Friends Achievements] Found friends:', friendWebIds);
+
+        if (friendWebIds.length === 0) {
+          console.log('[Friends Achievements] No friends found');
+          setFriendsAchievements([]);
+          return;
+        }
+
+        // Fetch achievements for each friend
+        const friendsData = [];
+        for (const friendWebId of friendWebIds) {
+          try {
+            console.log(`[Friends Achievements] Processing friend: ${friendWebId}`);
+            const friendPodUrl = await getFriendPodUrl({
+              friendWebId,
+              fetch: solidFetch
+            });
+            console.log(`[Friends Achievements] Friend pod URL: ${friendPodUrl}`);
+
+            if (!friendPodUrl) {
+              console.log(`[Friends Achievements] No pod URL found for ${friendWebId}`);
+              continue;
+            }
+
+            // Extract friend name from pod URL
+            const friendName = extractNameFromUrl(friendPodUrl);
+
+            const achievements = await loadFriendAchievements(
+              friendPodUrl,
+              solidFetch
+            );
+            console.log(`[Friends Achievements] Loaded ${achievements.length} achievements for ${friendWebId}`);
+
+            // Include all friends, even with 0 achievements
+            friendsData.push({
+              webId: friendWebId,
+              podUrl: friendPodUrl,
+              name: friendName,
+              achievements: achievements
+            });
+          } catch (err) {
+            console.error(`Failed to load achievements for ${friendWebId}:`, err);
+          }
+        }
+
+        console.log('[Friends Achievements] Total friends with achievements:', friendsData.length);
+        setFriendsAchievements(friendsData);
+      } catch (err) {
+        console.error('Error loading friends achievements:', err);
+      } finally {
+        setLoadingFriends(false);
+      }
+    }
+
+    loadFriendsData();
+  }, [podUrl, solidFetch, refreshKey]);
+
   // Filter activities by month 
   const filteredActivities = useMemo(() => {
-    if (filterByMonth) {
+    if (filterByMonth){
       return filterActivitiesByMonth(activities, selectedYear, selectedMonth);
     }
     return activities;
   }, [activities, filterByMonth, selectedYear, selectedMonth]);
+
+
 
   // Calculate total distance and duration for the filtered time 
   const totals = useMemo(() => {
@@ -90,6 +181,9 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
       duration: (totalDuration / 3600).toFixed(2) 
     };
   }, [filteredActivities]);
+
+
+
 
   // Calculate achievements with progress (based on all activities)
   const achievementsWithProgress = useMemo(() => {
@@ -107,12 +201,12 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
       const progress = achievement.getProgress(activities);
 
       const unlockedInfo = unlockedById.get(achievement.id);
-      const unlockedAt = unlockedInfo ? unlockedInfo.unlockedAt : null;
+      const unlockedAt = unlockedInfo ? unlockedInfo.unlockedAt:null;
 
       let progressPercentage = 0;
       if (achievement.target > 0) {
-        progressPercentage = (progress / achievement.target) * 100;
-        if (progressPercentage > 100) {
+        progressPercentage = (progress/achievement.target)*100;
+        if (progressPercentage >100){
           progressPercentage = 100;
         }
       }
@@ -126,22 +220,28 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
       });
     }
 
-    return result;
-  }, [activities]);
+  return result;
+}, [activities]);
+
+
 
   // Get available years 
   const availableYears = useMemo(() => {
     const startYear = 2016;
     const currentYear = new Date().getFullYear();
 
-    const years = [];
-    for (let year = currentYear; year >= startYear; year--) {
+    const years=[];
+    for (let year = currentYear; year >= startYear; year--){
       years.push(year);
     }
 
     return years;
   }, []);
 
+
+
+
+  
   if (loading) {
     return <div className="achievements-container">Loading achievements...</div>;
   }
@@ -159,7 +259,7 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
       {/* Header */}
       <div className="achievements-header">
         <h1> Your Progress </h1>
-        <p>Milestones you've reached and goals ahead</p>
+        <p>Milestones you’ve reached and goals ahead</p>
       </div>
 
       {/* Month Filter */}
@@ -257,6 +357,68 @@ export default function Achievements({ podUrl, solidFetch, refreshKey, webId }) 
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Friends' Achievements Section */}
+      <div className="collection-section">
+        <h2 className="section-title">FRIENDS' ACHIEVEMENTS</h2>
+
+        {loadingFriends && (
+          <div style={{ textAlign: 'center', padding: '20px', color: '#6c757d' }}>
+            Loading friends' achievements...
+          </div>
+        )}
+
+        {!loadingFriends && friendsAchievements.length === 0 && (
+          <div style={{
+            background: 'white',
+            borderRadius: '12px',
+            padding: '24px',
+            textAlign: 'center',
+            color: '#6c757d'
+          }}>
+            No friends yet. Add friends to see their achievements!
+          </div>
+        )}
+
+        {!loadingFriends && friendsAchievements.length > 0 && (
+          <div className="friends-achievements-list">
+            {friendsAchievements.map((friend) => (
+              <div key={friend.webId} className="friend-achievement-item">
+                <div className="friend-header">
+                  <h3 className="friend-name">{friend.name}</h3>
+                  <span className="friend-achievement-count">
+                    {friend.achievements.length} {friend.achievements.length === 1 ? 'achievement' : 'achievements'}
+                  </span>
+                </div>
+
+                {friend.achievements.length > 0 ? (
+                  <div className="friend-achievements-badges">
+                    {friend.achievements.map((achievement) => (
+                      <div key={achievement.id} className="friend-achievement-badge">
+                        <span className="achievement-icon-small">{achievement.icon}</span>
+                        <div className="achievement-info-compact">
+                          <span className="achievement-title-small">{achievement.title}</span>
+                          <span className="achievement-date-small">
+                            {new Date(achievement.unlockedAt).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric'
+                            })}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="no-achievements-text">
+                    No achievements unlocked yet
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

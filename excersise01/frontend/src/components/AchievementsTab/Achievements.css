@@ -278,3 +278,114 @@
     font-size: 28px;
   }
 }
+
+/* Friends' Achievements List */
+.friends-achievements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.friend-achievement-item {
+  background: white;
+  border-radius: 12px;
+  padding: 20px 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: box-shadow 0.2s;
+}
+
+.friend-achievement-item:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.friend-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #f3f4f6;
+}
+
+.friend-name {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1f2937;
+  margin: 0;
+}
+
+.friend-achievement-count {
+  font-size: 14px;
+  color: #6c757d;
+  font-weight: 500;
+}
+
+.friend-achievements-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.friend-achievement-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2px solid #fbbf24;
+  border-radius: 8px;
+  padding: 10px 16px;
+  min-width: 200px;
+  transition: transform 0.2s;
+}
+
+.friend-achievement-badge:hover {
+  transform: translateY(-2px);
+}
+
+.achievement-icon-small {
+  font-size: 32px;
+  flex-shrink: 0;
+}
+
+.achievement-info-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.achievement-title-small {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2937;
+  line-height: 1.3;
+}
+
+.achievement-date-small {
+  font-size: 12px;
+  color: #6c757d;
+}
+
+.no-achievements-text {
+  color: #9ca3af;
+  font-size: 14px;
+  font-style: italic;
+  text-align: center;
+  padding: 12px;
+}
+
+@media (max-width: 768px) {
+  .friend-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .friend-achievements-badges {
+    flex-direction: column;
+  }
+
+  .friend-achievement-badge {
+    min-width: 100%;
+  }
+}

@@ -1,6 +1,6 @@
 /**
- * AchievementsStorage Service (Updated)
- * Storing and retrieving achievements from Solid Pod with notification support
+ * AchievementsStorage Service
+ * Storing and retrieving achievements from Solid Pod
  */
 
 import {
@@ -28,12 +28,14 @@ const FITNESS_VOCAB = 'http://example.org/fitness#';
  * @param {Function} fetch - Authenticated fetch function
  * @returns {Promise<void>}
  */
-export async function saveAchievements(podUrl, webId, unlockedAchievements, fetch) {
-    const achievementsUrl = `${podUrl}/public/achievements.ttl`;
+export async function saveAchievements(podUrl, webId, unlockedAchievements, fetch){
+    // Normalize podUrl to remove trailing slashes
+    const normalizedPodUrl = podUrl.replace(/\/+$/, '');
+    const achievementsUrl = `${normalizedPodUrl}/public/achievements.ttl`;
     
-    let dataset = createSolidDataset();
+    let dataset = createSolidDataset();// Create a new dataset
 
-    let collectionThing = buildThing(createThing({ name: '' }))
+    let collectionThing = buildThing(createThing({ name: '' }))// Create collection thing
       .addUrl(RDF.type, `${FITNESS_VOCAB}AchievementCollection`)
       .addStringNoLocale(DCTERMS.title, 'User Achievements')
       .addUrl(DCTERMS.creator, webId)
@@ -42,7 +44,8 @@ export async function saveAchievements(podUrl, webId, unlockedAchievements, fetc
 
     dataset = setThing(dataset, collectionThing);
 
-    for (let i = 0; i < unlockedAchievements.length; i++) {
+    // Add each achievement
+    for (let i = 0; i < unlockedAchievements.length; i++){
       const achievement = unlockedAchievements[i];
       const achievementName = `achievement${i + 1}`;
       const achievementUrl = `${achievementsUrl}#${achievementName}`;
@@ -60,16 +63,20 @@ export async function saveAchievements(podUrl, webId, unlockedAchievements, fetc
         .addUrl(`${FITNESS_VOCAB}earnedBy`, webId)
         .build();
 
+
       dataset = setThing(dataset, achievementThing);
 
-      collectionThing = buildThing(collectionThing)
+     collectionThing = buildThing(collectionThing)//add a link from the collection to this achievement
         .addUrl(`${FITNESS_VOCAB}hasAchievement`, achievementUrl)
         .build();
-    }
+    };
     
-    dataset = setThing(dataset, collectionThing);
-    await saveSolidDatasetAt(achievementsUrl, dataset, { fetch });
-} 
+    dataset = setThing(dataset, collectionThing);// Update collection with links
+    await saveSolidDatasetAt(achievementsUrl, dataset, { fetch });// Save to pod
+
+    
+  } 
+
 
 /**
  * Load achievements from the pod
@@ -78,58 +85,55 @@ export async function saveAchievements(podUrl, webId, unlockedAchievements, fetc
  * @returns {Promise<Array>} Array of achievement objects
  */
 export async function loadAchievements(podUrl, fetch) {
-  // CHANGE: Added try-catch to handle when achievements file doesn't exist yet
-  // This prevents errors on first-time users who haven't unlocked anything
-  try {
-    const achievementsUrl = `${podUrl}/public/achievements.ttl`;
-    const dataset = await getSolidDataset(achievementsUrl, { fetch });
-    const achievements = [];
+  // Normalize podUrl to remove trailing slashes
+  const normalizedPodUrl = podUrl.replace(/\/+$/, '');
+  const achievementsUrl = `${normalizedPodUrl}/public/achievements.ttl`;
+  const dataset = await getSolidDataset(achievementsUrl, { fetch });
+  const achievements = [];
 
-    const collectionThing = getThing(dataset, `${achievementsUrl}#`);
+  // Get collection thing to find all achievements
+  const collectionThing = getThing(dataset, `${achievementsUrl}#`);
 
-    if (!collectionThing) {
-      return achievements;
-    }
-
-    const achievementUrls = getUrlAll(collectionThing, `${FITNESS_VOCAB}hasAchievement`);
-
-    for (let i = 0; i < achievementUrls.length; i++) {
-      const achievementThing = getThing(dataset, achievementUrls[i]);
-      if (!achievementThing) {
-        continue;
-      }
-      const unlockedAtDate = getDatetime(achievementThing, `${FITNESS_VOCAB}unlockedAt`);
-
-      achievements.push({
-        id: getStringNoLocale(achievementThing, `${FITNESS_VOCAB}achievementId`),
-        title: getStringNoLocale(achievementThing, `${FITNESS_VOCAB}achievementTitle`),
-        description: getStringNoLocale(achievementThing, `${FITNESS_VOCAB}achievementDescription`),
-        category: getStringNoLocale(achievementThing, `${FITNESS_VOCAB}achievementCategory`),
-        icon: getStringNoLocale(achievementThing, `${FITNESS_VOCAB}achievementIcon`),
-        unlockedAt: unlockedAtDate ? unlockedAtDate.toISOString() : undefined,
-        unlocked: getBoolean(achievementThing, `${FITNESS_VOCAB}isUnlocked`) || false
-      });
-    }
+  if (!collectionThing){
     return achievements;
-  } catch (error) {
-    // CHANGE: If the file doesn't exist (404 error), return empty array instead of throwing error
-    // This is normal for new users - they simply haven't unlocked any achievements yet
-    if (error.statusCode === 404) {
-      return [];
-    }
-    throw error;
   }
-}
+
+  const achievementUrls = getUrlAll(collectionThing, `${FITNESS_VOCAB}hasAchievement`);
+
+  for (let i = 0; i < achievementUrls.length; i++){
+    const achievementThing = getThing(dataset, achievementUrls[i]);
+    if (!achievementThing){
+      continue;
+    }
+    const unlockedAtDate = getDatetime(achievementThing, `${FITNESS_VOCAB}unlockedAt`);
+
+    achievements.push({
+      id: getStringNoLocale(achievementThing, `${FITNESS_VOCAB}achievementId`),
+      title: getStringNoLocale(achievementThing, `${FITNESS_VOCAB}achievementTitle`),
+      description: getStringNoLocale(achievementThing, `${FITNESS_VOCAB}achievementDescription`),
+      category: getStringNoLocale(achievementThing, `${FITNESS_VOCAB}achievementCategory`),
+      icon: getStringNoLocale(achievementThing, `${FITNESS_VOCAB}achievementIcon`),
+      unlockedAt: unlockedAtDate ? unlockedAtDate.toISOString() : undefined,
+      unlocked: getBoolean(achievementThing, `${FITNESS_VOCAB}isUnlocked`) || false
+    });
+  }
+  return achievements;
+}  
+
+
+
+
+
 
 /**
  * Update achievements based on current activities
- * Detects newly unlocked achievements and returns them
+ * Calculates unlocked achievements and saves them to the pod
  * @param {string} podUrl - The users pod url
  * @param {string} webId - The users Webid
  * @param {Array} activities - Array of activity objects
  * @param {Function} calculateUnlockedAchievements - Function to calculate achievements
  * @param {Function} fetch - Authenticated fetch function
- * @returns {Promise<Object>} Object with all unlocked achievements and newly unlocked ones
+ * @returns {Promise<Array>} Updated array of unlocked achievements
  */
 export async function updateAchievements(podUrl, webId, activities, calculateUnlockedAchievements, fetch) {
     // CHANGE: Load previously saved achievements from the pod
@@ -163,4 +167,27 @@ export async function updateAchievements(podUrl, webId, activities, calculateUnl
       allUnlocked: currentUnlockedAchievements,
       newlyUnlocked: newlyUnlocked
     };
+}
+
+
+/**
+ * Load achievements from a friend's pod
+ * @param {string} friendPodUrl - The friend's pod url
+ * @param {Function} fetch - Authenticated fetch function
+ * @returns {Promise<Array>} Array of unlocked achievement objects only
+ */
+export async function loadFriendAchievements(friendPodUrl, fetch) {
+  try {
+    console.log(`[AchievementsStorage] Attempting to load from: ${friendPodUrl}/public/achievements.ttl`);
+    const achievements = await loadAchievements(friendPodUrl, fetch);
+    console.log(`[AchievementsStorage] Loaded ${achievements.length} total achievements`);
+    // Return only unlocked achievements
+    const unlockedOnly = achievements.filter(achievement => achievement.unlocked);
+    console.log(`[AchievementsStorage] Filtered to ${unlockedOnly.length} unlocked achievements`);
+    return unlockedOnly;
+  } catch (error) {
+    console.error(`Failed to load achievements from ${friendPodUrl}:`, error);
+    console.error('Error details:', error.statusCode, error.message);
+    return [];
+  }
 }
