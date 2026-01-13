@@ -1,26 +1,29 @@
 /* src/components/Dashboard/Dashboard.css */
 
 .dashboard-layout {
-  background: #1a1a1a;
-  border-radius: 8px;
+  background: #f8f9fa;
+  border-radius: 12px;
   padding: 20px;
-  color: white;
+  color: #1f2937;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .dashboard-layout h2 {
   margin: 0 0 8px 0;
   font-size: 24px;
+  color: #1f2937;
 }
 
 .dashboard-layout h3 {
   margin: 24px 0 12px 0;
   font-size: 18px;
-  color: #4ade80;
+  color: #3b82f6;
 }
 
 .hint {
   margin: 0 0 24px 0;
-  color: #999;
+  color: #6c757d;
   font-size: 13px;
   font-style: italic;
 }
@@ -33,20 +36,24 @@
 }
 
 .stat-card {
-  background: #2a2a2a;
-  border-radius: 8px;
+  background: #ffffff;
+  border-radius: 12px;
   padding: 20px;
-  transition: transform 0.2s;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s, background 0.2s;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .stat-card:hover {
   transform: translateY(-2px);
-  background: #333;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  background: #f9fafb;
+  border-color: #dee2e6;
 }
 
 .stat-label {
   font-size: 13px;
-  color: #999;
+  color: #6c757d;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin-bottom: 8px;
@@ -55,19 +62,19 @@
 .stat-value {
   font-size: 28px;
   font-weight: 700;
-  color: #4ade80;
+  color: #3b82f6;
 }
 
 .stat-sub {
   font-size: 13px;
-  color: #bbb;
+  color: #6c757d;
   margin-top: 8px;
 }
 
 .types-section {
   margin-top: 32px;
   padding-top: 24px;
-  border-top: 1px solid #2a2a2a;
+  border-top: 1px solid #e5e7eb;
 }
 
 .type-list {
@@ -80,14 +87,15 @@
 }
 
 .type-list li {
-  background: #2a2a2a;
+  background: #ffffff;
   padding: 8px 16px;
-  border-radius: 6px;
+  border-radius: 10px;
   font-size: 14px;
+  border: 1px solid #e5e7eb;
 }
 
 .type-list strong {
-  color: #4ade80;
+  color: #3b82f6;
   margin-right: 4px;
 }
 
@@ -96,7 +104,7 @@
   .cards-row {
     grid-template-columns: 1fr;
   }
-  
+
   .stat-value {
     font-size: 24px;
   }
