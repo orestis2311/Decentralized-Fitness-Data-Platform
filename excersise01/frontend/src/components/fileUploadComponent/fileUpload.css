@@ -5,10 +5,16 @@
   padding: 16px;
   position: relative;
   z-index: 2;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.upload-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
 .dropzone {
-  border: 2px dashed #d1d5db;
+  border: 2px dashed #dee2e6;
   border-radius: 12px;
   min-height: 160px;
   display: flex;
@@ -21,10 +27,13 @@
   position: relative;
   overflow: hidden;
   cursor: pointer;
-  transition: background 0.2s ease;
+  transition: background 0.2s ease, border-color 0.2s ease;
+  background: #ffffff;
 }
+
 .dropzone:hover {
-  background: #f9fafb;
+  background: #f8f9fa;
+  border-color: #3b82f6;
 }
 
 .cloud {
@@ -36,12 +45,12 @@
 
 .upload-text {
   font-size: 14px;
-  color: #374151;
+  color: #495057;
 }
 
 .file-name {
   font-size: 14px;
-  color: #111827;
+  color: #1f2937;
   margin-bottom: 8px;
 }
 
@@ -50,14 +59,26 @@
 .newFileSelection-btn {
   padding: 8px 14px;
   border-radius: 8px;
-  border: 1px solid #d1d5db;
-  background: #f9fafb;
+  border: 1px solid #dee2e6;
+  background: #ffffff;
+  color: #1f2937;
   cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
+
 .upload-btn:hover,
 .upload-confirm-btn:hover,
 .newFileSelection-btn:hover {
-  background: #f3f4f6;
+  background: #f9fafb;
+  border-color: #d1d5db;
+}
+
+.upload-btn:focus,
+.upload-confirm-btn:focus,
+.newFileSelection-btn:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
 }
 
 .help-row {
@@ -71,7 +92,7 @@
 
 .formats {
   font-size: 13px;
-  color: #374151;
+  color: #6c757d;
 }
 
 .ttlDownload-a {
@@ -79,6 +100,7 @@
   color: #2563eb;
   text-decoration: none;
 }
+
 .ttlDownload-a:hover {
   text-decoration: underline;
 }
@@ -88,7 +110,7 @@
   display: inline-block;
   width: 14px;
   height: 14px;
-  border: 2px solid #2563eb;
+  border: 2px solid #3b82f6;
   border-top-color: transparent;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
