@@ -1,10 +1,10 @@
 .friends-card {
-  background: #0b0b0b;
-  color: #e5e7eb;
-  border: 1px solid #1f2937;
+  background: #ffffff;
+  color: #1f2937;
+  border: 1px solid #e5e7eb;
   border-radius: 12px;
   padding: 16px;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .friends-header {
@@ -24,35 +24,53 @@
   flex: 1;
   padding: 8px 10px;
   border-radius: 8px;
-  border: 1px solid #374151;
-  background: #111827;
-  color: #e5e7eb;
+  border: 1px solid #dee2e6;
+  background: #ffffff;
+  color: #1f2937;
+}
+
+.friends-add input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
 }
 
 .friends-add button,
 .friends-header button,
 .small-btn {
-  background: #111827;
-  color: #e5e7eb;
-  border: 1px solid #374151;
+  background: #ffffff;
+  color: #1f2937;
+  border: 1px solid #dee2e6;
   padding: 8px 12px;
   border-radius: 8px;
   cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
 
 .friends-add button:hover,
 .friends-header button:hover,
 .small-btn:hover {
-  background: #1f2937;
+  background: #f9fafb;
+  border-color: #d1d5db;
+}
+
+.friends-add button:focus,
+.friends-header button:focus,
+.small-btn:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
 }
 
 .friends-msg {
-  background: #0f172a;
-  border: 1px solid #334155;
+  background: #f8f9fa;
+  border: 1px solid #e5e7eb;
+  border-left: 4px solid #3b82f6;
   padding: 8px;
   border-radius: 8px;
   margin-bottom: 10px;
   font-size: 0.9rem;
+  color: #495057;
 }
 
 .friends-list {
@@ -67,7 +85,7 @@
   gap: 8px;
   align-items: center;
   padding: 10px 0;
-  border-bottom: 1px solid #1f2937;
+  border-bottom: 1px solid #f3f4f6;
 }
 
 .friend-id {
@@ -83,22 +101,23 @@
   white-space: nowrap;
 }
 
+/* Statusfarben: weiterhin semantisch, aber in hell */
 .badge.ok {
-  background: #052e1a;
-  border-color: #10b981;
-  color: #a7f3d0;
+  background: #dcfce7;
+  border-color: #22c55e;
+  color: #166534;
 }
 
 .badge.warn {
-  background: #2a1606;
-  border-color: #f59e0b;
-  color: #fde68a;
+  background: #fffbeb;
+  border-color: #fbbf24;
+  color: #78350f;
 }
 
 .friend-reason {
   grid-column: 1 / -1;
   font-size: 0.8rem;
-  color: #9ca3af;
+  color: #6c757d;
   margin-left: 4px;
 }
 
@@ -110,9 +129,13 @@
 .friends-hint {
   margin-top: 12px;
   font-size: 0.85rem;
-  color: #9ca3af;
+  color: #6c757d;
 }
 
 .friends-hint code {
-  color: #e5e7eb;
+  color: #1f2937;
+  background: #f3f4f6;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
 }
