@@ -8,30 +8,34 @@
 }
 
 .activities-list-card {
-  background: #1a1a1a;
-  border-radius: 8px;
+  background: #ffffff;
+  border-radius: 12px;
   padding: 20px;
-  color: white;
+  color: #1f2937;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .activities-list-card h2 {
   margin: 0 0 8px 0;
   font-size: 24px;
+  color: #1f2937;
 }
 
 .hint {
   margin: 0 0 20px 0;
-  color: #999;
+  color: #6c757d;
   font-size: 13px;
   font-style: italic;
 }
 
 .placeholder-box {
-  background: #2a2a2a;
-  border-radius: 6px;
+  background: #f9fafb;
+  border-radius: 8px;
   padding: 40px;
   text-align: center;
-  color: #999;
+  color: #6c757d;
+  border: 1px solid #e5e7eb;
 }
 
 .activities-table {
@@ -41,19 +45,21 @@
 }
 
 .activities-table thead {
-  background: #2a2a2a;
+  background: #f3f4f6;
 }
 
 .activities-table th {
   padding: 12px 8px;
   text-align: left;
   font-weight: 600;
-  border-bottom: 2px solid #3a3a3a;
+  border-bottom: 2px solid #e5e7eb;
+  color: #1f2937;
 }
 
 .activities-table td {
   padding: 12px 8px;
-  border-bottom: 1px solid #2a2a2a;
+  border-bottom: 1px solid #f3f4f6;
+  color: #495057;
 }
 
 .activity-row {
@@ -62,28 +68,31 @@
 }
 
 .activity-row:hover {
-  background: #2a2a2a;
+  background: #f9fafb;
 }
 
 .activity-row.selected {
-  background: #2a5a8a;
+  background: #dbeafe;
 }
 
 .activity-detail-card {
-  background: #1a1a1a;
-  border-radius: 8px;
+  background: #ffffff;
+  border-radius: 12px;
   padding: 20px;
-  color: white;
+  color: #1f2937;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .activity-detail-card h3 {
   margin: 0 0 8px 0;
   font-size: 22px;
+  color: #1f2937;
 }
 
 .sub {
   margin: 0 0 20px 0;
-  color: #999;
+  color: #6c757d;
   font-size: 14px;
 }
 
@@ -93,17 +102,19 @@
   gap: 16px;
   margin-bottom: 24px;
   padding: 16px;
-  background: #2a2a2a;
-  border-radius: 6px;
+  background: #f9fafb;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
 }
 
 .mini-summary div {
   font-size: 14px;
+  color: #495057;
 }
 
 .mini-summary strong {
   display: block;
-  color: #999;
+  color: #6c757d;
   margin-bottom: 4px;
   font-weight: 500;
 }
@@ -119,7 +130,7 @@
 .ttl-wrapper h4 {
   margin: 0 0 12px 0;
   font-size: 16px;
-  color: #4ade80;
+  color: #3b82f6;
 }
 
 /* Responsive */
@@ -127,7 +138,7 @@
   .recent-activities-layout {
     grid-template-columns: 1fr;
   }
-  
+
   .mini-summary {
     grid-template-columns: 1fr;
   }
