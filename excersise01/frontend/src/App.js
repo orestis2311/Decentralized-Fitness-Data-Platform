@@ -266,11 +266,12 @@ export default function App() {
           <div
             style={{
               display: route === "#/insights" ? "block" : "none",
-              backgroundColor: "#000000",    // 🔹 black background
-              minHeight: "100vh",            // 🔹 fill full screen height
-              paddingBottom: "20px",         // optional: some bottom space
+              backgroundColor: "#f8f9fa",
+              minHeight: "100vh",
+              paddingBottom: "20px",
             }}
           >
+
 
 
             {/* Dashboard at top */}
