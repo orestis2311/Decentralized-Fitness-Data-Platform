@@ -3,7 +3,7 @@
   background: #fff;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,.06);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
 
 /* Header */
@@ -12,7 +12,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 16px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid #f3f4f6;
 }
 
 .td-title {
@@ -20,17 +20,18 @@
   align-items: center;
   gap: 10px;
   font-weight: 600;
-  color: #111827;
+  color: #1f2937;
 }
 
 .td-code-icon {
   width: 20px;
   height: 20px;
-  fill: #17c53c; 
+  fill: #3b82f6;
 }
 
 /* Buttons */
 .td-actions { display: flex; gap: 8px; }
+
 .td-btn {
   display: inline-flex;
   align-items: center;
@@ -41,25 +42,47 @@
   font-size: 14px;
   cursor: pointer;
   text-decoration: none;
+  transition: filter 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
-.td-primary { background: #11c88b; color: #fff; }
-.td-primary:hover { filter: brightness(0.95); }
+
+.td-primary {
+  background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+  color: #fff;
+}
+
+.td-primary:hover {
+  filter: brightness(0.95);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
 .td-secondary {
   background: #f9fafb;
   border-color: #e5e7eb;
-  color: #111827;
+  color: #1f2937;
 }
+
+.td-secondary:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: #d1d5db;
+}
+
 .td-secondary:disabled { opacity: .5; cursor: not-allowed; }
 
-/* Black code area */
+.td-btn:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+/* Black code area (bewusst beibehalten) */
 .td-box {
   background: #000;
   border-radius: 0 0 12px 12px;
   min-height: 260px;
-  max-height: 50vh;   
+  max-height: 50vh;
   overflow: auto;     /* vertical and horizontal scrollbars */
 }
-/*.td-empty { /* pure black when empty */ 
+
+/*.td-empty { /* pure black when empty */
 
 .td-loading { color: #fff; font-size: 14px; padding: 16px; }
 
@@ -70,5 +93,5 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 13px;
   line-height: 1.5;
-  white-space: pre;  
+  white-space: pre;
 }
