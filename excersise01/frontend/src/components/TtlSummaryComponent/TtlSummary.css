@@ -1,10 +1,11 @@
+summary-box,
 .summary-box {
   width: 420px;
   background-color: #ffffff;
-  border: 1px solid #dce1eb;
-  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
   padding: 20px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   margin: 30px auto;
   text-align: left;
 }
@@ -20,7 +21,7 @@
   font-size: 20px;
   font-weight: 600;
   margin: 0;
-  color: #333;
+  color: #1f2937;
 }
 
 /* KPI row */
@@ -48,17 +49,18 @@
   margin-top: 2px;
 }
 
-.kpi-green {background: #2c9a50;}
-.kpi-blue { background: #1f5eff; }
-.kpi-red { background: #e43e5e; }
-.kpi-yellow { background: #f6c445; color: #222; }
+.kpi-green { background: #16a34a; }
+.kpi-blue { background: #3b82f6; }
+.kpi-red { background: #ef4444; }
+.kpi-yellow { background: #fbbf24; color: #78350f; }
 
 /* Table */
 .table-section { margin-top: 10px; }
+
 .table-title {
   font-size: 15px;
   font-weight: 600;
-  color: #3b3b3b;
+  color: #1f2937;
   margin-bottom: 6px;
 }
 
@@ -70,7 +72,7 @@
 
 .summary-table th,
 .summary-table td {
-  border: 1px solid #e2e6ef;
+  border: 1px solid #e5e7eb;
   padding: 6px 8px;
   text-align: left;
 }
@@ -78,6 +80,7 @@
 .summary-table th {
   background-color: #f9fafb;
   font-weight: 600;
+  color: #1f2937;
 }
 
 .summary-table tr:nth-child(even) {
@@ -86,14 +89,15 @@
 
 .table-note {
   font-size: 12px;
-  color: #666;
+  color: #6c757d;
   margin-top: 6px;
   text-align: right;
 }
 
-.loading, .empty {
+.loading,
+.empty {
   text-align: center;
-  color: #666;
+  color: #6c757d;
 }
 
 .pagination {
@@ -104,16 +108,27 @@
 }
 
 .pagination button {
-  background-color: #0066ff;
+  background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
   color: white;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 6px 12px;
   cursor: pointer;
   font-size: 13px;
+  transition: filter 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pagination button:hover:not(:disabled) {
+  filter: brightness(0.95);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.pagination button:focus:not(:disabled) {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
 }
 
 .pagination button:disabled {
-  background-color: #c0c4cc;
+  background: #c0c4cc;
   cursor: not-allowed;
 }
