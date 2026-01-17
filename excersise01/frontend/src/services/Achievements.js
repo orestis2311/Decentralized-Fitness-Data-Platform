@@ -152,7 +152,7 @@ export const ACHIEVEMENT_DEFINITIONS = [
     }
     
     for (const monthKey in distancePerMonth) {
-      if (distancePerMonth[monthKey] >= 100000) { // ✅ 100km = 100,000 meters
+      if (distancePerMonth[monthKey] >= 100000) { //100km = 100,000 meters
         return true;
       }
     }

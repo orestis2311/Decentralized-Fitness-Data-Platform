@@ -1,5 +1,3 @@
-// fix this logic
-
 // convert.js (module)
 
 const xml2js = require("xml2js");
@@ -66,10 +64,9 @@ function ensurePrefixes(ttlText) {
 
 //assumption is the activities is done by one person
 async function convertTcxToTtl(tcxText) {
-  console.log("before calling resetvariables");
+  const startTime = Date.now();
   resetVariables();
 
-  console.log("before parsing xml");
   const tcx = await parseXml(tcxText);
   const db  = tcx.TrainingCenterDatabase;
   const activities = db?.Activities?.[0].Activity;
@@ -78,6 +75,7 @@ async function convertTcxToTtl(tcxText) {
   //assuming one device and person per device
   g.add(person, RDF("type"), FOAF("Person"));
   g.add(FIT("device1"), RDF("type"), FIT("Device"));
+
   for (const activity of activities){
       handleActivity(activity);
   }
@@ -91,6 +89,8 @@ async function convertTcxToTtl(tcxText) {
     "text/turtle"
   );
 
+  console.log(`Serialization completed in ${Date.now() - startTime}ms`);
+
   /*
 
   //method 2
@@ -102,24 +102,28 @@ async function convertTcxToTtl(tcxText) {
   const ttlText = serializer.statementsToN3(g.statements);
   */
 
-  //ading the data types manually
-  ttlText = ttlText
-  // integers
-  .replace(/(fit:heartRate\s+)"(-?\d+)"/g,      `$1"$2"^^xsd:integer`)
-  .replace(/(fit:maxHeartRate\s+)"(-?\d+)"/g,   `$1"$2"^^xsd:integer`)
-  // decimals
-  .replace(/(fit:latitude\s+)"(-?\d+(?:\.\d+)?)"/g,  `$1"$2"^^xsd:decimal`)
-  .replace(/(fit:longitude\s+)"(-?\d+(?:\.\d+)?)"/g, `$1"$2"^^xsd:decimal`)
-  .replace(/(fit:averageHeartRate\s+)"(-?\d+(?:\.\d+)?)"/g, `$1"$2"^^xsd:decimal`)
-  // floats
-  .replace(/(fit:powerOutput\s+)"(-?\d+(?:\.\d+)?)"/g, `$1"$2"^^xsd:float`)
-  .replace(/(fit:totalDistance\s+)"(-?\d+(?:\.\d+)?)"/g, `$1"$2"^^xsd:float`)
-  .replace(/(fit:totalPowerOutput\s+)"(-?\d+(?:\.\d+)?)"/g, `$1"$2"^^xsd:float`)
-  // duration & dateTime
-  .replace(/(fit:duration\s+)"([^"]+)"/g,  `$1"$2"^^xsd:duration`)
-  .replace(/(fit:timestamp\s+)"([^"]+)"/g, `$1"$2"^^xsd:dateTime`);
+  //ading the data types manually(combine all replacements into one pass)
+  const replacements = [
+    [/(fit:heartRate\s+)"(-?\d+)"/g, `$1"$2"^^xsd:integer`],
+    [/(fit:maxHeartRate\s+)"(-?\d+)"/g, `$1"$2"^^xsd:integer`],
+    [/(fit:latitude\s+)"(-?\d+(?:\.\d+)?)"/g, `$1"$2"^^xsd:decimal`],
+    [/(fit:longitude\s+)"(-?\d+(?:\.\d+)?)"/g, `$1"$2"^^xsd:decimal`],
+    [/(fit:averageHeartRate\s+)"(-?\d+(?:\.\d+)?)"/g, `$1"$2"^^xsd:decimal`],
+    [/(fit:powerOutput\s+)"(-?\d+(?:\.\d+)?)"/g, `$1"$2"^^xsd:float`],
+    [/(fit:totalDistance\s+)"(-?\d+(?:\.\d+)?)"/g, `$1"$2"^^xsd:float`],
+    [/(fit:totalPowerOutput\s+)"(-?\d+(?:\.\d+)?)"/g, `$1"$2"^^xsd:float`],
+    [/(fit:duration\s+)"([^"]+)"/g, `$1"$2"^^xsd:duration`],
+    [/(fit:timestamp\s+)"([^"]+)"/g, `$1"$2"^^xsd:dateTime`]
+  ];
+
+  for (const [regex, replacement] of replacements) {
+    ttlText = ttlText.replace(regex, replacement);
+  }
 
   ttlText = ensurePrefixes(ttlText);
+
+  const totalTime = Date.now() - startTime;
+  console.log(`Total conversion time: ${totalTime}ms (${(totalTime/1000).toFixed(2)}s)`);
 
   return ttlText;
 
@@ -159,36 +163,27 @@ function handleActivity(activity){
   }
   // ---------- END DC metadata ----------
 
-  console.log("Before average heart Rate");
+  // Get trackpoints once and reuse
+  const trackpoints = getTrackpoints(activity);
+
   extractAverageHeartRate(activity);
-
-  console.log("Before max heart Rate");
   extractMaxHeartRate(activity);
-
-  console.log("Before duration");
   extractDuration(activity);
-
-  console.log("Before total distance");
   extractTotalDistance(activity);
-
-  console.log("Before power output");
-  extractTotalPowerOutput(activity);
-
-  console.log("Before all trackpoints");
-  extractAllTrackPoints(activity);
+  extractTotalPowerOutput(activity, trackpoints);
+  extractAllTrackPoints(activity, trackpoints);
 
   acNo++;
 }
 
 
-function extractAllTrackPoints(activity){
-  console.log("Before get trackpoints");
-  const trackpoints = getTrackpoints(activity);
+function extractAllTrackPoints(activity, trackpoints){
+  // trackpoints passed as parameter to avoid re-extraction
+  if (!trackpoints) {
+    trackpoints = getTrackpoints(activity);
+  }
 
-  let i = 1;
   for (const tp of trackpoints){
-    console.log("Before handleTrackpoint "+i);
-    i++;
     handleTrackpoint(tp);
   }
 }
@@ -197,12 +192,8 @@ function handleTrackpoint(trackpoint){
   g.add(FIT("tp" + trackPointNo), RDF("type"), FIT("Trackpoint"));
   g.add(FIT("ac" +acNo), FIT("hasTrackpoint"), FIT("tp" + trackPointNo));
 
-  console.log("before sensordata");
   extractSensorData(trackpoint);
-
-  console.log("before devicerecordedby");
   extractDeviceRecordedBy(trackpoint);
-
   extractTimestamp(trackpoint);
 
   trackPointNo++;
@@ -231,31 +222,25 @@ function extractSensorData(trackpoint){
   //create sensorData
   g.add(FIT("sd" + sensorDataNo), RDF("type"), FIT("SensorData"));
 
-
-  console.log("before latitude");
   //handle Latitude data
   const latitudeDegrees = Number(trackpoint.Position[0].LatitudeDegrees[0]);
   let object = $rdf.literal(String(latitudeDegrees),undefined,XSD("decimal"));
   g.add(FIT("sd" + sensorDataNo) , FIT("latitude"), object);
 
-  console.log("before longitude");
   //handle longitude data
   const longitudeDegrees = Number(trackpoint.Position[0].LongitudeDegrees[0]);
   object = $rdf.literal(String(longitudeDegrees),undefined,XSD("decimal"));
   g.add(FIT("sd" + sensorDataNo) , FIT("longitude"), object);
 
-  console.log("before heartrate");
   //handling heartRate data
   const heartRate = Number(trackpoint.HeartRateBpm[0].Value[0]);
   object = $rdf.literal(String(heartRate),undefined,XSD("integer"));
   g.add(FIT("sd" + sensorDataNo) , FIT("heartRate"), litInt(heartRate));
 
-  console.log("before poweroutput");
   //handling PowerOutput
   const powerOutput = Number(trackpoint.Extensions[0]?.['ns3:TPX'][0]?.['ns3:Watts'][0]);
   object = $rdf.literal(String(powerOutput),undefined,XSD("float"));
   g.add(FIT("sd" + sensorDataNo) , FIT("powerOutput"), object);
-
 
   sensorDataNo++;
 }
@@ -308,7 +293,6 @@ function extractAverageHeartRate(activity){
   })
 
 
-  console.log("before avgheartrates forloop");
   let totalBeats = 0
   let totalTime = 0;
   for(let i = 0; i<avgHeartRates.length; i++){
@@ -369,8 +353,11 @@ function extractTotalDistance(activity){
 
 }
 
-function extractTotalPowerOutput(activity) {
-  const trackpoints = getTrackpoints(activity);
+function extractTotalPowerOutput(activity, trackpoints) {
+  // trackpoints passed as parameter to avoid re-extraction
+  if (!trackpoints) {
+    trackpoints = getTrackpoints(activity);
+  }
 
   //extract tiumes using map
   const times = trackpoints
