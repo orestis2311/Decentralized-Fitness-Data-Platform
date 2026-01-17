@@ -138,15 +138,28 @@
 }
 
 .friends-hint {
-  margin-top: 12px;
-  font-size: 0.85rem;
-  color: #6c757d;
+  margin-bottom: 16px;
+  font-size: 14px;
+  color: #4b5563;
+  background: #f9fafb;
+  padding: 16px;
+  border-radius: 6px;
+  border-left: 3px solid #3b82f6;
+  line-height: 1.6;
 }
 
-.friends-hint code {
+.friends-hint strong {
   color: #1f2937;
-  background: #f3f4f6;
-  padding: 2px 6px;
-  border-radius: 6px;
-  border: 1px solid #e5e7eb;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.friends-hint ol {
+  margin: 12px 0 0 0;
+  padding-left: 24px;
+}
+
+.friends-hint li {
+  margin: 10px 0;
+  padding-left: 4px;
 }

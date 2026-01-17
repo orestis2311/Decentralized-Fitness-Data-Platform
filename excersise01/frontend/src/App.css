@@ -33,13 +33,13 @@
 
 .failedLogin-btn {
   padding: 10px 20px;
-  background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+  background: #3b82f6;
   color: white;
   border: none;
   border-radius: 8px;
   cursor: pointer;
   font-size: 16px;
-  transition: filter 0.2s ease, box-shadow 0.2s ease;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .login-button:hover {
@@ -47,7 +47,7 @@
 }
 
 .failedLogin-btn:hover {
-  filter: brightness(0.95);
+  background: #2563eb;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
@@ -61,18 +61,18 @@
   top: 15px;          /* distance from top */
   right: 20px;        /* distance from right */
   padding: 10px 20px;
-  background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+  background: #3b82f6;
   color: white;
   border: none;
   border-radius: 8px;
   cursor: pointer;
   font-size: 16px;
   z-index: 1000;
-  transition: filter 0.2s ease, box-shadow 0.2s ease;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .logout-btn:hover {
-  filter: brightness(0.95);
+  background: #2563eb;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
@@ -201,24 +201,24 @@
 
 .top-mini-nav button {
   padding: 10px 20px;
-  background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+  background: #3b82f6;
   color: white;
   border: none;
   border-radius: 8px;
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
-  transition: filter 0.2s ease, box-shadow 0.2s ease;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .top-mini-nav button:hover {
-  filter: brightness(0.95);
+  background: #2563eb;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
 .top-mini-nav button.active {
-  background: linear-gradient(90deg, #0ea5e9 0%, #2563eb 100%);
-  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.25);
+  background: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
 }
 
 /* Dashboard section spacing */

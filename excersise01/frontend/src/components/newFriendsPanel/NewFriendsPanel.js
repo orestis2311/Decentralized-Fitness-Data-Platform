@@ -233,16 +233,12 @@ export default function NewFriendsPanel({ webId, podUrl, solidFetch, refreshKey 
             </div>
 
             <div className="friends-hint">
-              Instructions to adding a new friend:
+              <strong>Instructions for adding a new friend:</strong>
               <ol>
-                <li>
-                  Enter just the <b>username</b> (e.g. <code>testfriend01</code>) or paste a full WebID.
-                </li>
+                <li>Enter just the username (e.g. testfriend01) or paste a full WebID.</li>
                 <li>Your friend adds you back.</li>
-                <li>
-                  Both share <code>/private/fitness/</code> read access with each other.
-                </li>
-                <li>Then “Mutual” + “Can access activities” turn green.</li>
+                <li>Both share /private/fitness/ read access with each other.</li>
+                <li>Then "Mutual" and "Can access activities" turn green.</li>
               </ol>
             </div>
 

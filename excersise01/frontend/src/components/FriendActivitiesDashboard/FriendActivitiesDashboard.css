@@ -215,7 +215,7 @@
 }
 
 .activity-type-badge-small {
-  background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+  background: #3b82f6;
   color: white;
   padding: 8px 12px;
   border-radius: 6px;

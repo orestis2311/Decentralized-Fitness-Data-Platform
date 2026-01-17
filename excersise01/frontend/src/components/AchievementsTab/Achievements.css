@@ -128,7 +128,7 @@
 
 .achievement-card.unlocked {
   border-color: #fbbf24;
-  background: linear-gradient(135deg, #fffbeb 0%, white 100%);
+  background: #fffbeb;
 }
 
 .achievement-card.unlocked:hover {
@@ -153,12 +153,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+  background: #e5e7eb;
   border-radius: 50%;
 }
 
 .achievement-card.unlocked .achievement-icon-large {
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  background: #fde68a;
 }
 
 .achievement-details {
@@ -330,7 +330,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  background: #fef3c7;
   border: 2px solid #fbbf24;
   border-radius: 8px;
   padding: 10px 16px;
